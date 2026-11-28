@@ -4086,12 +4086,35 @@ async function resetWardUserCode() {
 }
 
 function copyWhatsAppWardInvite() {
-  const code = document.getElementById("sec-new-user-code").value.trim() || localStorage.getItem(keyUserCode(activeWardId)) || "[CODE]";
+  const code = document.getElementById("sec-new-user-code").value.trim() || localStorage.getItem(keyUserCode(activeWardId)) || "[PIN]";
   const w = CFG.WARDS[activeWardId];
   const groupName = (wardPayload && wardPayload.ward_settings && wardPayload.ward_settings.whatsapp_group_name) || w.defaultWaGroup;
   const link = `${CFG.publicBaseUrl}?ward=${activeWardId}`;
-  const msg = `🎄 *St. Mary's Christmas Carol - Schedule and route*\n${w.full}\n\n📲 Open App: ${link}\n🔑 Ward Access Code: *${code}*\n\n(Enter once on your phone & tap Add to Home Screen for live ETAs, Navigation & Songbook!)`;
-  copyText(msg, `Copied! Select "${groupName}" in WhatsApp`);
+  const msg =
+    `🎄 *St. Mary’s Christmas Carol* — *${w.full}* 🎄\n\n` +
+    `Track our carol group live & sing along right from your phone! ✨\n\n` +
+    `🕒 *Live ETA* — Know when carolers reach your home\n` +
+    `🧭 *1-Tap Nav* — Direct Google / Apple Maps & Waze\n` +
+    `🎵 *Songbook* — Malayalam & English lyrics + karaoke\n\n` +
+    `📲 *Open App:* ${link}\n` +
+    `🔑 *Ward PIN:* *${code}* _(enter once — stays unlocked!)_\n\n` +
+    `Tap *Install App* at the bottom for easy offline use 🌟`;
+  copyText(msg, `Family Invite copied! Select "${groupName}" in WhatsApp`);
+  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+}
+
+function copyWhatsAppCoordinatorInvite() {
+  const seasonYear = (wardPayload && wardPayload.active_season && wardPayload.active_season.year) || new Date().getFullYear();
+  const msg =
+    `🎄 *St. Mary’s Christmas Carol App — Coordinator Guide* 🎄\n\n` +
+    `Plan, optimize & run your ward’s carol route effortlessly! ✨\n\n` +
+    `⚡ *Auto-Sort Route* — Paste addresses & get the shortest drive\n` +
+    `🗺️ *Interactive Map* — View days, miles & edit stops on the map\n` +
+    `⏱️ *Live Sync & Print* — Auto-update family ETAs + 1-tap PDF backup\n\n` +
+    `📲 *Open App:* ${CFG.publicBaseUrl}\n` +
+    `🔓 Tap *🔒* (top right) to unlock Coordinator Mode → *⚙️* to manage your ward.\n\n` +
+    `Let’s make Carol ${seasonYear} smooth & joyful for every family! 🌟`;
+  copyText(msg, "Coordinator Invite copied! Select your Coordinators group in WhatsApp");
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
 }
 
