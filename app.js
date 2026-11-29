@@ -631,7 +631,21 @@ function updateWardHeaderLabels() {
 // ---------- Active Day Selection & Schedule Math ----------
 
 function getDays() {
-  return (wardPayload && wardPayload.carol_days) || [];
+  const list = (wardPayload && wardPayload.carol_days) || [];
+  const dayRank = (d) => {
+    const m = String(d.label || "").match(/\bday\s*(\d+)/i);
+    if (m) return parseInt(m[1], 10);
+    const n = Number(d.day_number);
+    return Number.isFinite(n) && n > 0 ? n : 999;
+  };
+  return [...list].sort((a, b) => {
+    const rDiff = dayRank(a) - dayRank(b);
+    if (rDiff !== 0) return rDiff;
+    const da = String(a.carol_date || "9999-99-99");
+    const db = String(b.carol_date || "9999-99-99");
+    if (da !== db) return da.localeCompare(db);
+    return String(a.label || "").localeCompare(String(b.label || ""));
+  });
 }
 
 function getDayHouses(dayId) {
