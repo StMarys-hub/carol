@@ -21,7 +21,7 @@
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=50" />
+  <link rel="stylesheet" href="./styles.css?v=51" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -889,8 +889,36 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
       </div>
       <div id="install-guide-body" style="font-size: 0.92rem; color: var(--text-secondary); line-height: 1.55;"></div>
       <div class="modal-footer">
+        <button class="btn-full btn-secondary" onclick="copyText(window.location.href, 'App link copied! Open in Safari or Chrome.')">📋 Copy Link</button>
         <button class="btn-full btn-gold" onclick="closeModal('install-guide-modal')">✓ Got It</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Apple iPhone & iPad Visual Safari Pointer Bar (Points directly to Safari Share button) -->
+  <div class="ios-install-pointer-backdrop hidden" id="ios-install-pointer" role="dialog" aria-modal="false" aria-label="Install St. Mary's Carol to Home Screen" onclick="if(event.target===this) closeIosVisualPointer()">
+    <div class="ios-install-pointer-card" id="ios-install-pointer-card">
+      <div class="ios-pointer-arrow top-arrow" aria-hidden="true"></div>
+      <div class="ios-pointer-header">
+        <span class="ios-pointer-title">📲 Install St. Mary's Carol on <span id="ios-pointer-device-name">iPhone</span></span>
+        <button type="button" class="ios-pointer-close" onclick="closeIosVisualPointer()" aria-label="Close install hint">✕</button>
+      </div>
+      <div class="ios-pointer-steps">
+        <div class="ios-pointer-step">
+          <span class="ios-share-glyph" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/>
+            </svg>
+          </span>
+          <span>1. Tap <strong>Share</strong> <span id="ios-pointer-where">below</span></span>
+        </div>
+        <span class="ios-pointer-sep" aria-hidden="true">→</span>
+        <div class="ios-pointer-step">
+          <span class="ios-add-glyph" aria-hidden="true">＋</span>
+          <span>2. <strong>Add to Home Screen</strong></span>
+        </div>
+      </div>
+      <div class="ios-pointer-arrow bottom-arrow" aria-hidden="true"></div>
     </div>
   </div>
 
@@ -917,9 +945,9 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./supabase-config.js?v=50" charset="UTF-8"></script>
-  <script src="./optimizer.js?v=50" charset="UTF-8"></script>
-  <script src="./songbook.js?v=50" charset="UTF-8"></script>
-  <script src="./app.js?v=50" charset="UTF-8"></script>
+  <script src="./supabase-config.js?v=51" charset="UTF-8"></script>
+  <script src="./optimizer.js?v=51" charset="UTF-8"></script>
+  <script src="./songbook.js?v=51" charset="UTF-8"></script>
+  <script src="./app.js?v=51" charset="UTF-8"></script>
 </body>
 </html>

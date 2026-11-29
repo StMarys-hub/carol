@@ -54,6 +54,32 @@ function dismissBottomInstallBar() {
   if (bar) bar.classList.add("hidden");
 }
 
+function detectIosInstallContext() {
+  const ua = navigator.userAgent || "";
+  const isIpad = /iPad/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isIos = /iPhone|iPad|iPod/i.test(ua) || isIpad;
+  const isInAppBrowser = /FBAN|FBAV|Instagram|WhatsApp|Line|MicroMessenger|CriOS|FxiOS|EdgiOS/i.test(ua);
+  return { isIos, isIpad, isInAppBrowser };
+}
+
+function openIosVisualPointer(isIpad = false) {
+  const el = document.getElementById("ios-install-pointer");
+  const card = document.getElementById("ios-install-pointer-card");
+  if (!el) return;
+  el.classList.toggle("is-ipad", !!isIpad);
+  if (card) card.classList.toggle("is-ipad", !!isIpad);
+  const devEl = document.getElementById("ios-pointer-device-name");
+  const whereEl = document.getElementById("ios-pointer-where");
+  if (devEl) devEl.textContent = isIpad ? "iPad" : "iPhone";
+  if (whereEl) whereEl.textContent = isIpad ? "top-right" : "below";
+  el.classList.remove("hidden");
+}
+
+function closeIosVisualPointer() {
+  const el = document.getElementById("ios-install-pointer");
+  if (el) el.classList.add("hidden");
+}
+
 async function handleInstallAppClick() {
   // 1. Android / Desktop Chrome / Edge native 1-tap install prompt
   if (deferredInstallPrompt) {
@@ -68,15 +94,22 @@ async function handleInstallAppClick() {
     return;
   }
 
-  // 2. iPhone / iPad (iOS Safari) or fallback manual steps
+  // 2. iPhone / iPad Safari -> Visual Animated Pointer Bar directly pointing to Share button
+  const ios = detectIosInstallContext();
+  if (ios.isIos && !ios.isInAppBrowser) {
+    openIosVisualPointer(ios.isIpad);
+    return;
+  }
+
+  // 3. In-App Browsers (WhatsApp / Chrome on iOS) or Android/Desktop manual fallback
   const body = document.getElementById("install-guide-body");
-  if (isIosDevice()) {
+  if (ios.isIos) {
     body.innerHTML = `
-      <p style="margin-bottom:10px;">Install on your <strong style="color:var(--accent-gold);">iPhone / iPad</strong> in 3 quick taps:</p>
+      <p style="margin-bottom:10px;">To install on your <strong style="color:var(--accent-gold);">${ios.isIpad ? "iPad" : "iPhone"}</strong>, open this link in <strong>Safari</strong> first:</p>
       <ol style="padding-left:20px; display:flex; flex-direction:column; gap:8px;">
-        <li>Open this page in <strong>Safari</strong> (if you opened it inside WhatsApp, tap the Safari compass icon first).</li>
-        <li>Tap the <strong>Share</strong> button (<strong>□↑</strong>) at the bottom of Safari.</li>
-        <li>Scroll down and tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</li>
+        <li>Tap <strong>📋 Copy Link</strong> below (or tap the Safari compass icon if opened inside WhatsApp).</li>
+        <li>Open <strong>Safari</strong> and paste the link.</li>
+        <li>Tap <strong>Share (□↑)</strong> → <strong>Add to Home Screen</strong> → <strong>Add</strong>.</li>
       </ol>
     `;
   } else {
@@ -86,7 +119,7 @@ async function handleInstallAppClick() {
         <li>Tap the <strong>⋮ Menu</strong> in the top-right corner of Chrome.</li>
         <li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
       </ol>
-      <p style="margin-bottom:6px;">Install on <strong style="color:var(--accent-gold);">iPhone (Safari)</strong>:</p>
+      <p style="margin-bottom:6px;">Install on <strong style="color:var(--accent-gold);">iPhone / iPad (Safari)</strong>:</p>
       <p>Tap <strong>Share (□↑)</strong> → <strong>Add to Home Screen</strong> → <strong>Add</strong>.</p>
     `;
   }
@@ -4196,6 +4229,7 @@ function saveUserSettings() {
 // Close ANY open modal/popup or Full Screen Map with Escape key
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
+    closeIosVisualPointer();
     if (mapFullscreen) {
       toggleMapFullscreen();
       return;

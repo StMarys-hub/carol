@@ -1793,7 +1793,7 @@ textarea {
     background: #FFFFFF !important;
     color: #0F231D !important;
   }
-  .nativity-backdrop, .sticky-header, main.container, .bottom-install-bar, .modal-backdrop, .toast {
+  .nativity-backdrop, .sticky-header, main.container, .bottom-install-bar, .modal-backdrop, .ios-install-pointer-backdrop, .toast {
     display: none !important;
   }
   .print-backup-sheet {
@@ -2076,3 +2076,151 @@ textarea {
   text-align: center;
 }
 .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+/* Apple iPhone & iPad Visual Safari Install Pointer Bar */
+.ios-install-pointer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 240;
+  background: rgba(4, 11, 22, 0.52);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px 12px calc(20px + env(safe-area-inset-bottom, 0px));
+}
+.ios-install-pointer-backdrop.hidden {
+  display: none;
+}
+.ios-install-pointer-backdrop.is-ipad {
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: calc(18px + env(safe-area-inset-top, 0px)) 16px 16px;
+}
+.ios-install-pointer-card {
+  position: relative;
+  width: min(94vw, 376px);
+  background: var(--bg-surface);
+  border: 2px solid var(--accent-gold);
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ios-pointer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ios-pointer-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+.ios-pointer-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ios-pointer-steps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.78rem;
+  color: var(--text-primary);
+}
+.ios-pointer-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.25;
+}
+.ios-share-glyph {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--accent-gold-bg);
+  color: var(--accent-gold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ios-add-glyph {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1.5px solid var(--accent-gold);
+  color: var(--accent-gold);
+  font-size: 1rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ios-pointer-sep {
+  color: var(--text-muted);
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.ios-pointer-arrow {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  background: var(--bg-surface);
+  border-right: 2px solid var(--accent-gold);
+  border-bottom: 2px solid var(--accent-gold);
+}
+.ios-pointer-arrow.bottom-arrow {
+  bottom: -10px;
+  left: 50%;
+  margin-left: -8px;
+  transform: rotate(45deg);
+  animation: iosArrowBounceDown 1.15s ease-in-out infinite;
+}
+.ios-pointer-arrow.top-arrow {
+  display: none;
+  top: -10px;
+  right: 36px;
+  transform: rotate(-135deg);
+  animation: iosArrowBounceUp 1.15s ease-in-out infinite;
+}
+.ios-install-pointer-card.is-ipad .ios-pointer-arrow.bottom-arrow {
+  display: none;
+}
+.ios-install-pointer-card.is-ipad .ios-pointer-arrow.top-arrow {
+  display: block;
+}
+@keyframes iosArrowBounceDown {
+  0%, 100% { transform: translateY(0) rotate(45deg); }
+  50% { transform: translateY(4px) rotate(45deg); }
+}
+@keyframes iosArrowBounceUp {
+  0%, 100% { transform: translateY(0) rotate(-135deg); }
+  50% { transform: translateY(-4px) rotate(-135deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ios-pointer-arrow.bottom-arrow,
+  .ios-pointer-arrow.top-arrow {
+    animation: none;
+  }
+}
