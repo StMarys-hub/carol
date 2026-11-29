@@ -58,20 +58,21 @@ function detectIosInstallContext() {
   const ua = navigator.userAgent || "";
   const isIpad = /iPad/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const isIos = /iPhone|iPad|iPod/i.test(ua) || isIpad;
-  const isInAppBrowser = /FBAN|FBAV|Instagram|WhatsApp|Line|MicroMessenger|CriOS|FxiOS|EdgiOS/i.test(ua);
-  return { isIos, isIpad, isInAppBrowser };
+  const isIosAltBrowser = /CriOS|FxiOS|EdgiOS/i.test(ua);
+  const isInAppBrowser = /FBAN|FBAV|Instagram|WhatsApp|Line|MicroMessenger/i.test(ua);
+  return { isIos, isIpad, isIosAltBrowser, isInAppBrowser };
 }
 
-function openIosVisualPointer(isIpad = false) {
+function openIosVisualPointer(pointTopRight = false, deviceLabel = "iPhone") {
   const el = document.getElementById("ios-install-pointer");
   const card = document.getElementById("ios-install-pointer-card");
   if (!el) return;
-  el.classList.toggle("is-ipad", !!isIpad);
-  if (card) card.classList.toggle("is-ipad", !!isIpad);
+  el.classList.toggle("is-ipad", !!pointTopRight);
+  if (card) card.classList.toggle("is-ipad", !!pointTopRight);
   const devEl = document.getElementById("ios-pointer-device-name");
   const whereEl = document.getElementById("ios-pointer-where");
-  if (devEl) devEl.textContent = isIpad ? "iPad" : "iPhone";
-  if (whereEl) whereEl.textContent = isIpad ? "top-right" : "below";
+  if (devEl) devEl.textContent = deviceLabel;
+  if (whereEl) whereEl.textContent = pointTopRight ? "top-right" : "below";
   el.classList.remove("hidden");
 }
 
@@ -94,24 +95,33 @@ async function handleInstallAppClick() {
     return;
   }
 
-  // 2. iPhone / iPad Safari -> Visual Animated Pointer Bar directly pointing to Share button
+  // 2. Always show the centered Install Guide Modal + on Apple devices ALSO show the floating Visual Pointer Card
   const ios = detectIosInstallContext();
-  if (ios.isIos && !ios.isInAppBrowser) {
-    openIosVisualPointer(ios.isIpad);
-    return;
-  }
-
-  // 3. In-App Browsers (WhatsApp / Chrome on iOS) or Android/Desktop manual fallback
   const body = document.getElementById("install-guide-body");
   if (ios.isIos) {
-    body.innerHTML = `
-      <p style="margin-bottom:10px;">To install on your <strong style="color:var(--accent-gold);">${ios.isIpad ? "iPad" : "iPhone"}</strong>, open this link in <strong>Safari</strong> first:</p>
-      <ol style="padding-left:20px; display:flex; flex-direction:column; gap:8px;">
-        <li>Tap <strong>📋 Copy Link</strong> below (or tap the Safari compass icon if opened inside WhatsApp).</li>
-        <li>Open <strong>Safari</strong> and paste the link.</li>
-        <li>Tap <strong>Share (□↑)</strong> → <strong>Add to Home Screen</strong> → <strong>Add</strong>.</li>
-      </ol>
-    `;
+    const devName = ios.isIpad ? "iPad" : "iPhone";
+    const shareAtTopRight = ios.isIpad || ios.isIosAltBrowser;
+    if (ios.isInAppBrowser) {
+      body.innerHTML = `
+        <p style="margin-bottom:10px;">To install on your <strong style="color:var(--accent-gold);">${devName}</strong>, open this link in <strong>Safari</strong> first:</p>
+        <ol style="padding-left:20px; display:flex; flex-direction:column; gap:8px;">
+          <li>Tap <strong>📋 Copy Link</strong> below (or tap the Safari compass icon in WhatsApp).</li>
+          <li>Open <strong>Safari</strong> and paste the link.</li>
+          <li>Tap <strong>Share (□↑)</strong> → <strong>Add to Home Screen</strong> → <strong>Add</strong>.</li>
+        </ol>
+      `;
+    } else {
+      body.innerHTML = `
+        <p style="margin-bottom:10px;">Install on your <strong style="color:var(--accent-gold);">${devName}</strong> in 3 quick taps:</p>
+        <ol style="padding-left:20px; display:flex; flex-direction:column; gap:8px;">
+          <li>Tap <strong>✓ Got It</strong> below, then tap the <strong>Share (□↑)</strong> button ${shareAtTopRight ? "at the <strong>top-right</strong>" : "at the <strong>bottom</strong>"} of your browser (see the bouncing arrow).</li>
+          <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+          <li>Tap <strong>Add</strong> in the top-right corner.</li>
+        </ol>
+      `;
+    }
+    // Show floating pointer card pointing directly at Safari/Chrome Share button
+    openIosVisualPointer(shareAtTopRight, devName);
   } else {
     body.innerHTML = `
       <p style="margin-bottom:10px;">Install on <strong style="color:var(--accent-mint);">Android (Chrome)</strong>:</p>
