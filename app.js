@@ -2547,29 +2547,33 @@ function shareWhatsAppStatus() {
   const done = computed.filter((s) => s.visited);
   const next = computed.find((s) => !s.visited);
   const finalStop = computed[computed.length - 1];
+  const w = CFG.WARDS[activeWardId];
   const dayShort = `Day ${activeDay.day_number || 1}`;
+  const savedPin = (localStorage.getItem(keyUserCode(activeWardId)) || "").trim();
+  const link = `${CFG.publicBaseUrl}?ward=${activeWardId}`;
 
-  let msg = `🎄 Carol ${dayShort} - Update\n`;
+  let msg = `🎄🎅 *Carol ${dayShort} — Live Update*\n*${w.full}*\n`;
   if (done.length > 0) {
     const lastDone = done[done.length - 1];
-    msg += `✅ Completed: #${lastDone.index + 1} ${lastDone.family_name} (${done.length}/${computed.length})\n`;
+    msg += `✅ *Completed:* #${lastDone.index + 1} ${lastDone.family_name} (${done.length}/${computed.length})\n`;
   }
   if (next) {
-    msg += `🚗 Next Stop: #${next.index + 1} ${next.family_name} (ETA ${next.arrivalFormatted})\n`;
+    msg += `🎅 *Next Stop:* #${next.index + 1} ${next.family_name} (ETA ${next.arrivalFormatted})\n`;
     msg += `📍 ${next.address}\n`;
   } else {
-    msg += `🎉 All houses completed!\n`;
+    msg += `🎉 All houses completed! Merry Christmas! 🎄\n`;
   }
   if (finalStop) {
-    msg += `🍽️ Final Stop ETA (${finalStop.family_name}): ${finalStop.arrivalFormatted}`;
+    msg += `🍽️ *Final Stop ETA (${finalStop.family_name}):* ${finalStop.arrivalFormatted}\n`;
   }
+  msg += `📲 Live Map: ${link}${savedPin ? ` (PIN: ${savedPin})` : ""}`;
 
-  copyText(msg, `Copied! Select "${(wardPayload.ward_settings && wardPayload.ward_settings.whatsapp_group_name) || CFG.WARDS[activeWardId].defaultWaGroup}" in WhatsApp`);
+  copyText(msg, `Copied! Select "${(wardPayload.ward_settings && wardPayload.ward_settings.whatsapp_group_name) || w.defaultWaGroup}" in WhatsApp`);
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
 }
 
 function sendHostHeadsUp(family, etaStr) {
-  const msg = `🎄 Hi ${family}! Christmas Carol is on the way — our current ETA to your home is ${etaStr}. See you soon! 🎶`;
+  const msg = `🎄🎅 Hi ${family}! Christmas Carol is on the way with Santa — our current ETA to your home is ${etaStr}. See you soon! 🎶✨`;
   copyText(msg, `Heads-up copied for ${family}!`);
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
 }
@@ -4220,18 +4224,25 @@ async function resetWardUserCode() {
 }
 
 function copyWhatsAppWardInvite() {
-  const code = document.getElementById("sec-new-user-code").value.trim() || localStorage.getItem(keyUserCode(activeWardId)) || "[PIN]";
+  const inputPin = (document.getElementById("sec-new-user-code")?.value || "").trim();
+  const savedPin = (localStorage.getItem(keyUserCode(activeWardId)) || "").trim();
+  let code = inputPin || savedPin;
+  if (!code) {
+    const entered = window.prompt(`Enter the Ward Access PIN for ${CFG.WARDS[activeWardId].short} to include in the Family Invite:`, "");
+    if (!entered || !entered.trim()) return showToast("Ward PIN required for Family Invite");
+    code = entered.trim();
+  }
   const w = CFG.WARDS[activeWardId];
   const groupName = (wardPayload && wardPayload.ward_settings && wardPayload.ward_settings.whatsapp_group_name) || w.defaultWaGroup;
   const link = `${CFG.publicBaseUrl}?ward=${activeWardId}`;
   const msg =
-    `🎄 *${w.full}*\n` +
-    `🔑 *Ward PIN:* *${code}*\n\n` +
+    `🎄 *${w.full}* 🎄\n` +
+    `🎅 *Santa & our carol team are coming!*\n\n` +
     `🕒 *Live ETA* — Track carol arrival\n` +
     `🧭 *1-Tap Nav* — Maps & Waze\n` +
     `🎵 *Songbook* — Lyrics & karaoke\n\n` +
-    `📲 ${link}\n` +
-    `_(Enter PIN once — stays unlocked!)_`;
+    `📲 *Open App:* ${link}\n` +
+    `🔑 *Ward PIN: ${code}* _(enter once!)_`;
   copyText(msg, `Family Invite copied! Select "${groupName}" in WhatsApp`);
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
 }
@@ -4239,7 +4250,8 @@ function copyWhatsAppWardInvite() {
 function copyWhatsAppCoordinatorInvite() {
   const seasonYear = (wardPayload && wardPayload.active_season && wardPayload.active_season.year) || new Date().getFullYear();
   const msg =
-    `🎄 *Coordinator Guide — Carol ${seasonYear}*\n\n` +
+    `🎄 *Coordinator Guide — Carol ${seasonYear}* 🎅\n\n` +
+    `Plan & run your ward's carol smoothly!\n` +
     `⚡ *Auto-Sort* — Shortest route\n` +
     `🗺️ *Route Map* — Miles & pin edits\n` +
     `⏱️ *Live Sync* — Auto ETAs & PDF\n\n` +
