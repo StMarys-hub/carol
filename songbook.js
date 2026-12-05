@@ -307,7 +307,7 @@ window.CarolSongbook = (function () {
       tabsEl.innerHTML = list
         .map(
           (s, idx) =>
-            `<button class="song-tab ${idx === activeIdx ? "active" : ""}" onclick="CarolSongbook.select(${idx})">${window.escapeHtml(s.title)}${s.karaoke_audio_url ? " 🎵" : ""}${s.sessionPending ? " (Pending)" : ""}</button>`
+            `<button class="song-tab ${idx === activeIdx ? "active" : ""}" onclick="CarolSongbook.select(${idx})">${idx + 1}. ${window.escapeHtml(s.title)}${s.karaoke_audio_url ? " 🎵" : ""}${s.sessionPending ? " (Pending)" : ""}</button>`
         )
         .join("");
     }
