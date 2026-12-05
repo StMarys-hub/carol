@@ -1297,6 +1297,74 @@ function initRouteMapPanHandlers() {
   );
 }
 
+const SANTA_FACE_SVG_INNER = `
+  <path d="M5.5 11.2 C6.2 5.2, 12.2 3.2, 17.6 6.8 L19.4 9.2 L17.4 10.6 C15.2 9.2, 9.2 9.2, 5.5 11.2 Z" fill="#DC2626" stroke="#991B1B" stroke-width="0.7" />
+  <circle cx="19.6" cy="9.4" r="2.2" fill="#FEFBF3" />
+  <rect x="4.5" y="9.8" width="13.8" height="2.9" rx="1.4" fill="#FEFBF3" />
+  <circle cx="11.4" cy="14.2" r="4.6" fill="#FCD5B5" />
+  <circle cx="9.8" cy="13.5" r="0.7" fill="#1E293B" />
+  <circle cx="13.0" cy="13.5" r="0.7" fill="#1E293B" />
+  <circle cx="8.7" cy="14.7" r="0.85" fill="#FCA5A5" opacity="0.7" />
+  <circle cx="14.1" cy="14.7" r="0.85" fill="#FCA5A5" opacity="0.7" />
+  <path d="M6.8 14.8 C6.8 19.6, 9.2 21.8, 11.4 21.8 C13.6 21.8, 16.0 19.6, 16.0 14.8 C14.6 15.8, 13.0 16.0, 11.4 15.5 C9.8 16.0, 8.2 15.8, 6.8 14.8 Z" fill="#FEFBF3" />
+  <circle cx="11.4" cy="14.7" r="0.9" fill="#EF4444" />
+`;
+
+function renderMiniSantaSvg(size = 18) {
+  return `<svg class="mini-santa-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true">${SANTA_FACE_SVG_INNER}</svg>`;
+}
+
+function renderSleighTrackHtml() {
+  return `
+    <span class="santa-sleigh-lane" aria-hidden="true">
+      <span class="santa-sleigh-runner">
+        <svg width="88" height="30" viewBox="0 0 84 26" fill="none">
+          <!-- Soft Golden Stardust Trail -->
+          <circle cx="4" cy="17" r="1.1" fill="#FDE68A" opacity="0.4" />
+          <circle cx="10" cy="15" r="1.4" fill="#FDE68A" opacity="0.6" />
+          <circle cx="16" cy="18" r="1.0" fill="#F5C542" opacity="0.7" />
+          <!-- Gold-Rimmed Sleigh -->
+          <path d="M19 18 C22 18, 24 14, 26 12 L37 12 C38.5 12, 40 15.5, 42 16 L43 18 Z" fill="#DC2626" stroke="#F5C542" stroke-width="0.9" />
+          <path d="M18 21 L44 21 C46 21, 47.5 19.2, 47 17.8" stroke="#F5C542" stroke-width="1.3" stroke-linecap="round" />
+          <line x1="25" y1="18" x2="25" y2="21" stroke="#F5C542" stroke-width="1.1" />
+          <line x1="38" y1="18" x2="38" y2="21" stroke="#F5C542" stroke-width="1.1" />
+          <!-- Santa in Sleigh (Hat + Beard + Gift Sack) -->
+          <circle cx="24.5" cy="10.5" r="3" fill="#059669" stroke="#F5C542" stroke-width="0.7" />
+          <circle cx="32.5" cy="9.2" r="2.6" fill="#FCD5B5" />
+          <path d="M30 9.6 C30 12.2, 31.3 13.2, 32.5 13.2 C33.7 13.2, 35 12.2, 35 9.6 Z" fill="#FEFBF3" />
+          <path d="M29.6 7.8 C30.5 4.4, 34 4.2, 35.8 7.4 Z" fill="#DC2626" />
+          <circle cx="29.4" cy="7.6" r="1.2" fill="#FEFBF3" />
+          <!-- Golden Reins -->
+          <path d="M35.5 10.5 Q46 14 57 12" stroke="#FDE68A" stroke-width="0.8" opacity="0.8" />
+          <!-- Prancing Reindeer Silhouette -->
+          <g fill="#D9A441">
+            <ellipse cx="63" cy="14.5" rx="6.2" ry="3.1" />
+            <path d="M67 12.5 L71 7.8 L74 8.5 L72.5 11.2 L68.5 14.5 Z" />
+            <!-- Antlers -->
+            <path d="M70.5 7.8 L69.2 4.5 M70.5 7.8 L72.2 4.8 M69.8 6 L68 5.5" stroke="#FDE68A" stroke-width="0.9" stroke-linecap="round" />
+            <!-- Legs -->
+            <path d="M59 17 L56.5 21.5 M61.5 17 L61 21.5 M66 16.8 L68.5 21 M67.5 16.2 L71.5 19.2" stroke="#D9A441" stroke-width="1.3" stroke-linecap="round" />
+            <!-- Rudolph Glowing Nose -->
+            <circle cx="74.4" cy="9.2" r="1.3" fill="#EF4444" />
+          </g>
+        </svg>
+      </span>
+    </span>
+  `;
+}
+
+function renderMapSantaNodeSvg(px, py) {
+  return `
+    <g transform="translate(${px.toFixed(1)}, ${py.toFixed(1)})">
+      <circle cx="0" cy="0" r="16.5" fill="rgba(245,158,11,0.3)" />
+      <g class="map-santa-bob">
+        <circle cx="0" cy="0" r="12.2" fill="#0B251D" stroke="#F5C542" stroke-width="2.2" />
+        <g transform="translate(-10.2, -10.8) scale(0.86)">${SANTA_FACE_SVG_INNER}</g>
+      </g>
+    </g>
+  `;
+}
+
 function renderOfflineRouteSvg(computed, nextIndex, printOpts = null) {
   const isPrint = !!printOpts;
   if (!isPrint) lastMapRenderArgs = { computed, nextIndex };
@@ -1592,9 +1660,13 @@ function renderOfflineRouteSvg(computed, nextIndex, printOpts = null) {
     activePinsSvg += `
       <g style="cursor:pointer;" onclick="selectMapPin('${s.id}')">
         <title>#${idx + 1} ${escapeHtml(s.family_name)} — ${escapeHtml(s.address)}</title>
-        ${isCur ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="15.5" fill="rgba(245,158,11,0.3)" />` : ""}
-        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isCur ? 11.2 : 9.6}" fill="${fill}" stroke="${stroke}" stroke-width="2" />
-        <text x="${p.x.toFixed(1)}" y="${(p.y + 3.4).toFixed(1)}" text-anchor="middle" fill="${isCur ? "#000" : "#FFF"}" font-size="9.5" font-weight="900" font-family="sans-serif">${idx + 1}</text>
+        ${
+          isCur && !isPrint
+            ? renderMapSantaNodeSvg(p.x, p.y)
+            : `${isCur ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="15.5" fill="rgba(245,158,11,0.3)" />` : ""}
+               <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isCur ? 11.2 : 9.6}" fill="${fill}" stroke="${stroke}" stroke-width="2" />
+               <text x="${p.x.toFixed(1)}" y="${(p.y + 3.4).toFixed(1)}" text-anchor="middle" fill="${isCur ? "#000" : "#FFF"}" font-size="9.5" font-weight="900" font-family="sans-serif">${idx + 1}</text>`
+        }
       </g>
     `;
 
@@ -1969,7 +2041,7 @@ function render() {
         ? `<button class="footer-chip" onclick="skipHouseForLater('${currentStop.id}')">⏭️ Skip / Revisit Later</button>`
         : "";
     const upNextHtml = upNextStop
-      ? `<div class="up-next-strip"><span>⏭️ <strong>Up Next (#${upNextStop.index + 1}):</strong> ${escapeHtml(upNextStop.family_name)}</span><span>ETA ${upNextStop.arrivalFormatted}</span></div>`
+      ? `<div class="up-next-strip"><span class="up-next-label">⏭️ <strong>Up Next (#${upNextStop.index + 1}):</strong> ${escapeHtml(upNextStop.family_name)}</span>${renderSleighTrackHtml()}<span class="up-next-eta">ETA ${upNextStop.arrivalFormatted}</span></div>`
       : "";
 
     heroEl.innerHTML = `
@@ -2055,7 +2127,7 @@ function render() {
             <article class="stop-card ${isCur ? "active-next" : ""} ${s.stop_role === "END" ? "final-dinner" : ""}" id="card-${s.id}">
               <div class="card-top">
                 <div class="seq-and-time">
-                  <span class="seq-badge">#${s.index + 1}</span>
+                  <span class="seq-badge ${isCur ? "seq-badge-santa" : ""}">${isCur ? renderMiniSantaSvg(15) : ""}#${s.index + 1}</span>
                   <span class="time-window">${s.arrivalFormatted} – ${s.departureFormatted}</span>
                   ${roleBadge}
                   ${distBadge}

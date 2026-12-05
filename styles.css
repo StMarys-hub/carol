@@ -2221,7 +2221,84 @@ textarea {
 }
 @media (prefers-reduced-motion: reduce) {
   .ios-pointer-arrow.bottom-arrow,
-  .ios-pointer-arrow.top-arrow {
+  .ios-pointer-arrow.top-arrow,
+  .mini-santa-icon,
+  .map-santa-bob,
+  .santa-sleigh-runner {
     animation: none;
   }
+}
+
+/* Miniature Animated Santa at Current House (Route Map + Normal View) */
+.seq-badge-santa {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.up-next-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.up-next-label,
+.up-next-eta {
+  flex-shrink: 0;
+}
+.santa-sleigh-lane {
+  position: relative;
+  flex: 1;
+  min-width: 72px;
+  height: 30px;
+  margin: -4px 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+}
+.santa-sleigh-lane::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 58%;
+  border-top: 1px dashed rgba(245, 197, 66, 0.28);
+}
+.santa-sleigh-runner {
+  position: absolute;
+  left: -92px;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  will-change: left, transform;
+  animation: santaSleighGlide 9s linear infinite;
+}
+@keyframes santaSleighGlide {
+  0% { left: -92px; transform: translateY(0.5px); }
+  25% { transform: translateY(-2px); }
+  50% { transform: translateY(0.5px); }
+  75% { transform: translateY(-2px); }
+  100% { left: 100%; transform: translateY(0.5px); }
+}
+@media (max-width: 390px) {
+  .santa-sleigh-lane {
+    min-width: 44px;
+  }
+}
+.mini-santa-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  transform-origin: center bottom;
+  animation: santaWave 2.6s ease-in-out infinite;
+}
+.map-santa-bob {
+  animation: mapSantaBob 2.6s ease-in-out infinite;
+}
+@keyframes santaWave {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-2px) rotate(5deg); }
+}
+@keyframes mapSantaBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.4px); }
 }
