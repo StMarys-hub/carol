@@ -4225,14 +4225,13 @@ function copyWhatsAppWardInvite() {
   const groupName = (wardPayload && wardPayload.ward_settings && wardPayload.ward_settings.whatsapp_group_name) || w.defaultWaGroup;
   const link = `${CFG.publicBaseUrl}?ward=${activeWardId}`;
   const msg =
-    `🎄 *St. Mary’s Christmas Carol* — *${w.full}* 🎄\n\n` +
-    `Track our carol group live & sing along right from your phone! ✨\n\n` +
-    `🕒 *Live ETA* — Know when carolers reach your home\n` +
-    `🧭 *1-Tap Nav* — Direct Google / Apple Maps & Waze\n` +
-    `🎵 *Songbook* — Malayalam & English lyrics + karaoke\n\n` +
-    `📲 *Open App:* ${link}\n` +
-    `🔑 *Ward PIN:* *${code}* _(enter once — stays unlocked!)_\n\n` +
-    `Tap *Install App* at the bottom for easy offline use 🌟`;
+    `🎄 *${w.full}*\n` +
+    `🔑 *Ward PIN:* *${code}*\n\n` +
+    `🕒 *Live ETA* — Track carol arrival\n` +
+    `🧭 *1-Tap Nav* — Maps & Waze\n` +
+    `🎵 *Songbook* — Lyrics & karaoke\n\n` +
+    `📲 ${link}\n` +
+    `_(Enter PIN once — stays unlocked!)_`;
   copyText(msg, `Family Invite copied! Select "${groupName}" in WhatsApp`);
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
 }
@@ -4240,14 +4239,12 @@ function copyWhatsAppWardInvite() {
 function copyWhatsAppCoordinatorInvite() {
   const seasonYear = (wardPayload && wardPayload.active_season && wardPayload.active_season.year) || new Date().getFullYear();
   const msg =
-    `🎄 *St. Mary’s Christmas Carol App — Coordinator Guide* 🎄\n\n` +
-    `Plan, optimize & run your ward’s carol route effortlessly! ✨\n\n` +
-    `⚡ *Auto-Sort Route* — Paste addresses & get the shortest drive\n` +
-    `🗺️ *Interactive Map* — View days, miles & edit stops on the map\n` +
-    `⏱️ *Live Sync & Print* — Auto-update family ETAs + 1-tap PDF backup\n\n` +
-    `📲 *Open App:* ${CFG.publicBaseUrl}\n` +
-    `🔓 Tap *🔒* (top right) to unlock Coordinator Mode → *⚙️* to manage your ward.\n\n` +
-    `Let’s make Carol ${seasonYear} smooth & joyful for every family! 🌟`;
+    `🎄 *Coordinator Guide — Carol ${seasonYear}*\n\n` +
+    `⚡ *Auto-Sort* — Shortest route\n` +
+    `🗺️ *Route Map* — Miles & pin edits\n` +
+    `⏱️ *Live Sync* — Auto ETAs & PDF\n\n` +
+    `📲 ${CFG.publicBaseUrl}\n` +
+    `🔓 Tap *🔒* → *⚙️* to manage your ward`;
   copyText(msg, "Coordinator Invite copied! Select your Coordinators group in WhatsApp");
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
 }
