@@ -435,6 +435,12 @@ html.light-theme .sticky-header {
   text-overflow: ellipsis;
 }
 .metric-value.gold { color: var(--accent-gold); }
+.metric-sub {
+  font-size: 0.72em;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
 .metric-value.mint { color: var(--accent-mint); }
 
 .progress-track {

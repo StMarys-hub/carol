@@ -1960,8 +1960,13 @@ function render() {
   const upNextStop = upcomingStops[1] || null;
   const finalStop = computed[computed.length - 1] || null;
 
+  const totalExpectedMins = finalStop
+    ? (computed.length > 1 ? totalTravelMins + totalCarolMins - (finalStop.duration || 0) : totalCarolMins)
+    : 0;
   document.getElementById("metric-progress").textContent = `${completedStops.length} / ${computed.length}`;
-  document.getElementById("metric-dinner-eta").textContent = finalStop ? finalStop.arrivalFormatted : "--:--";
+  document.getElementById("metric-dinner-eta").innerHTML = finalStop
+    ? `${finalStop.arrivalFormatted} <span class="metric-sub">(${formatDriveDuration(totalExpectedMins)})</span>`
+    : "--:--";
   document.getElementById("metric-ratios").textContent = `${formatDriveDuration(totalTravelMins)} (${totalMiles.toFixed(1)} mi)`;
   document.getElementById("progress-fill").style.width = `${computed.length ? (completedStops.length / computed.length) * 100 : 0}%`;
 
