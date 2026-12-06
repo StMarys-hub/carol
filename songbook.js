@@ -293,6 +293,33 @@ window.CarolSongbook = (function () {
     }
   }
 
+  function cleanLyrics(raw) {
+    return String(raw || "")
+      .replace(/\[\s*[FMA]\s*\]\s*/gi, "")
+      .split(/\r?\n/)
+      .map((line) => {
+        let cleaned = line.replace(/[ \t]+$/g, "").replace(/^[ \t]+(?=\S)/g, "");
+        // Remove unbracketed singer cues: start-of-line "F :", "M :", "A :" or inline Malayalam-glued "ഹല്ലേലുയാF :"
+        cleaned = cleaned
+          .replace(/^[FMA][ \t]*:[ \t]*/i, "")
+          .replace(/([\u0D00-\u0D7F])[ \t]*[FMA][ \t]*:[ \t]*/g, "$1 ")
+          .replace(/[ \t]{2,}/g, " ")
+          .trim();
+        // Remove standalone divider lines between stanzas (——, ---, ___, ───, ===)
+        if (/^[\-–—_─━=~*·•\s]{2,}$/.test(cleaned) && !/[A-Za-z0-9\u0D00-\u0D7F]/.test(cleaned)) {
+          return "";
+        }
+        // Remove section header lines like "--- Malayalam Lyrics ---", "--- Manglish Lyrics ---", "English Lyrics:"
+        if (/^[\s\-–—_─━=~*·•]*(malayalam|manglish|english)?\s*lyrics[\s\-–—_─━=~*·•:]*$/i.test(cleaned)) {
+          return "";
+        }
+        return cleaned;
+      })
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+
   function render(songs, isAdmin) {
     const list = songs && songs.length ? songs : window.CAROL_APP_CONFIG.DEFAULT_SONGS;
     if (activeIdx >= list.length) activeIdx = 0;
@@ -316,7 +343,7 @@ window.CarolSongbook = (function () {
     currentSongTitle = current.title || "Christmas Carol Karaoke";
     if (boxEl) {
       boxEl.style.fontSize = `${fontScale}rem`;
-      boxEl.textContent = current.lyrics || "";
+      boxEl.textContent = cleanLyrics(current.lyrics || "");
     }
 
     if (editBtn) {
@@ -457,6 +484,7 @@ window.CarolSongbook = (function () {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const raw = await resp.text();
     const parsed = cleanExtractedMarkdown(raw);
+    parsed.lyrics = cleanLyrics(parsed.lyrics);
     if (!parsed.lyrics || parsed.lyrics.length < 20) {
       throw new Error("Could not extract lyrics from that page");
     }
@@ -471,6 +499,7 @@ window.CarolSongbook = (function () {
     togglePlay,
     seekTo,
     fetchFromUrl,
+    cleanLyrics,
     getActiveIdx: () => activeIdx,
     setActiveIdx: (i) => {
       stopAudio();

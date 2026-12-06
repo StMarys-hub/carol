@@ -2379,6 +2379,8 @@ function printDayBackup(mode = "schedule") {
 
   const sheet = document.getElementById("print-backup-sheet");
   if (!sheet) return window.print();
+  sheet.classList.remove("sb-print-mode");
+  document.documentElement.classList.remove("printing-songbook");
 
   const w = CFG.WARDS[activeWardId];
   const seasonName = (wardPayload && wardPayload.active_season && wardPayload.active_season.name) || "Christmas Carol";
@@ -2522,18 +2524,18 @@ function openQuickHelpModal() {
     bodyEl.innerHTML = `
       <div><strong style="color: var(--accent-gold);">1. Role Lock (🔓) &amp; Unified Settings (⚙️):</strong> Tap <strong>🔓</strong> to lock/unlock Coordinator Mode anytime. Once unlocked, tap <strong>⚙️</strong> for all configuration: <strong>🏠 Houses &amp; Route</strong>, <strong>📅 Years &amp; Days</strong>, <strong>🔑 PINs &amp; Alerts</strong>, and <strong>⚙️ App Prefs</strong>.</div>
       <div><strong style="color: var(--accent-sky);">2. Live Check-Ins, Shift to Now &amp; Start Time:</strong> Tap <strong>✓ Arrived</strong> or <strong>⏱️ Shift to Now</strong> to sync the current stop to your exact clock time &amp; live traffic across all phones. To set or reset a day's default Start Time (e.g., <code>14:00</code> = 2:00 PM), go to <strong>⚙️ → 📅 Years &amp; Days → ✏️ Edit</strong>. Use <strong>⏭️ Skip / Revisit Later</strong> for absent families.</div>
-      <div><strong style="color: var(--accent-mint);">3. Route Map Planning &amp; Bulk Edit:</strong> Inside <strong>🗺️ Route Map</strong> (or <strong>⛶ Full Screen</strong>), tap <strong>＋🏠</strong> to add &amp; auto-optimize a house, or tap any pin to <strong>Reassign Day</strong> or <strong>🗑️ Delete</strong>. In <strong>⚙️ → Houses &amp; Route</strong>, use <strong>⚡ Auto-Sort</strong>, <strong>🔄 Reset Check-Ins</strong>, <strong>🗑️ Clear All Houses</strong>, or bulk edit the pre-filled day list.</div>
-      <div><strong style="color: var(--accent-purple);">4. Songbook Approvals &amp; Karaoke:</strong> Open <strong>🎵 Songbook</strong> to review <strong>🔔 Pending Song Approvals</strong> (Preview / Approve / Reject), or tap <strong>✏️ Edit</strong> on any song to attach a YouTube or MP3 karaoke track.</div>
-      <div><strong style="color: var(--accent-crimson-soft);">5. PINs &amp; Live Alerts:</strong> Tap <strong>📢 Broadcast</strong> for instant popups, or open <strong>⚙️ → 🔑 PINs &amp; Alerts</strong> to update the Ward Access PIN, share the 1-tap WhatsApp Invite, or change the Coordinator PIN.</div>
+      <div><strong style="color: var(--accent-mint);">3. Route Map Planning, Print &amp; Bulk Edit:</strong> Inside <strong>🗺️ Route Map</strong> (or <strong>⛶ Full Screen</strong>), tap <strong>＋🏠</strong> to add &amp; auto-optimize a house, tap any pin to <strong>Reassign Day</strong> or <strong>🗑️ Delete</strong>, or tap <strong>🖨️</strong> to print Schedule + Route Map (2-page PDF). In <strong>⚙️ → Houses &amp; Route</strong>, use <strong>⚡ Auto-Sort</strong>, <strong>🔄 Reset Check-Ins</strong>, <strong>🗑️ Clear All Houses</strong>, or bulk edit the pre-filled day list.</div>
+      <div><strong style="color: var(--accent-purple);">4. Songbook Approvals, Karaoke &amp; Hymnal Print:</strong> Open <strong>🎵 Songbook</strong> to review <strong>🔔 Pending Song Approvals</strong>, attach YouTube/MP3 karaoke tracks, or tap <strong>🖨️</strong> to print a 2-column hymnal or 1-page song sheet (Malayalam, English, or Both separated).</div>
+      <div><strong style="color: var(--accent-crimson-soft);">5. PINs, Invites &amp; Live Alerts:</strong> Tap <strong>📢 Broadcast</strong> for instant popups, or open <strong>⚙️ → 🔑 PINs &amp; Alerts</strong> to update the Ward PIN, share <strong>📲 Family Invite</strong> / <strong>📋 Coordinator Invite</strong> via WhatsApp, or change the Coordinator PIN.</div>
     `;
   } else {
     titleEl.textContent = "❓ How to Use St. Mary's Carol App";
     bodyEl.innerHTML = `
-      <div><strong style="color: var(--accent-sky);">1. Navigate House-to-House:</strong> Tap <strong>🧭 Navigate</strong> on the top card to open Google Maps (you can switch to Apple Maps or Waze in <strong>⚙️ Settings</strong>).</div>
-      <div><strong style="color: var(--accent-gold);">2. Find Your House ETA:</strong> Type your family name or street in the <strong>🔍 Search</strong> bar to see when the carol group will arrive at your home.</div>
-      <div><strong style="color: var(--accent-mint);">3. Route Map &amp; Zoom:</strong> Expand <strong>🗺️ Route Map</strong> to view all carol days together, pinch-to-zoom or tap <strong>⛶</strong> Full Screen, and tap <strong>Aa</strong> to see family names.</div>
-      <div><strong style="color: var(--accent-purple);">4. Carol Songbook &amp; Karaoke:</strong> Tap <strong>🎵</strong> in the header for Malayalam &amp; English lyrics, <code>A-/A+</code> sizing, audio-only karaoke playback, and <strong>+ Add / ✏️ Edit</strong> songs (kept for your session and sent for Coordinator approval).</div>
-      <div><strong style="color: var(--text-primary);">5. Offline Install &amp; Live Sync:</strong> Tap <strong>Install App</strong> at the bottom for offline carol-night reliability. ETAs update automatically whenever your Ward Coordinator checks in.</div>
+      <div><strong style="color: var(--accent-sky);">1. Live ETA &amp; 1-Tap Navigation:</strong> Check the top card for the live stop, total expected duration beside <strong>Final ETA</strong>, and tap <strong>🧭 Navigate</strong> to open Google Maps (switch to Apple Maps or Waze in <strong>⚙️ Settings</strong>).</div>
+      <div><strong style="color: var(--accent-gold);">2. Find Your Home ETA:</strong> Type your family name or street in the <strong>🔍 Search</strong> bar to see when Santa &amp; the carol team will reach your home.</div>
+      <div><strong style="color: var(--accent-mint);">3. Live Route Map &amp; Print Backup:</strong> Expand <strong>🗺️ Route Map</strong> to track <strong>🎅 Santa</strong> at the current house, switch days, pinch-to-zoom, toggle <strong>mi</strong> / <strong>Aa</strong>, or tap <strong>🖨️</strong> to print or save a PDF backup.</div>
+      <div><strong style="color: var(--accent-purple);">4. Numbered Songbook, Karaoke &amp; Print:</strong> Tap <strong>🎵</strong> in the header for numbered Malayalam &amp; English lyrics, <code>A-/A+</code> sizing, audio-only karaoke, <strong>🖨️</strong> hymnal printing, and <strong>+ Add / ✏️ Edit</strong> songs.</div>
+      <div><strong style="color: var(--text-primary);">5. Easy Reading &amp; Offline Install:</strong> Toggle <strong>🌙 / ☀️</strong> Night/Snow themes or <strong>Aa+</strong> Large Print, and tap <strong>Install App</strong> at the bottom (with visual iPhone/iPad Safari guide) for offline carol-night reliability.</div>
     `;
   }
   document.getElementById("quick-help-modal").classList.add("open");
@@ -2875,6 +2877,571 @@ function toggleAddSongPanel() {
   }
 }
 
+function openSongbookPrintModal() {
+  const songs = getCombinedSongs();
+  if (!songs.length) return showToast("No songs available to print");
+  document.getElementById("songbook-print-modal").classList.add("open");
+}
+
+function splitLyricsByScript(cleanedLyrics) {
+  const lines = String(cleanedLyrics || "").split(/\r?\n/);
+  const ml = [];
+  const en = [];
+  let lastLang = null;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      if (lastLang === "ml" && ml.length && ml[ml.length - 1] !== "") ml.push("");
+      else if (lastLang === "en" && en.length && en[en.length - 1] !== "") en.push("");
+      continue;
+    }
+    if (/[\u0D00-\u0D7F]/.test(trimmed)) {
+      ml.push(trimmed);
+      lastLang = "ml";
+    } else if (/[A-Za-z]/.test(trimmed)) {
+      en.push(trimmed);
+      lastLang = "en";
+    } else {
+      if (lastLang === "ml") ml.push(trimmed);
+      else en.push(trimmed);
+    }
+  }
+
+  const trimArr = (arr) => arr.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const mlText = trimArr(ml);
+  const enText = trimArr(en);
+  return {
+    ml: mlText,
+    en: enText,
+    isBilingual: Boolean(mlText && enText)
+  };
+}
+
+function renderPrintableLyricsHtml(cleanedLyrics, langChoice, lyricsClass) {
+  const parts = splitLyricsByScript(cleanedLyrics);
+  if (langChoice === "ml") {
+    const text = parts.ml || cleanedLyrics;
+    return `<div class="${lyricsClass}">${escapeHtml(text)}</div>`;
+  }
+  if (langChoice === "en") {
+    const text = parts.en || cleanedLyrics;
+    return `<div class="${lyricsClass}">${escapeHtml(text)}</div>`;
+  }
+  // "both-sep": if bilingual, cleanly separate Malayalam and English/Manglish into two distinct sections
+  if (parts.isBilingual) {
+    return `
+      <div class="sb-script-section">
+        <div class="sb-script-label">മലയാളം</div>
+        <div class="${lyricsClass}">${escapeHtml(parts.ml)}</div>
+      </div>
+      <div class="sb-script-section sb-script-en">
+        <div class="sb-script-label">English / Manglish</div>
+        <div class="${lyricsClass}">${escapeHtml(parts.en)}</div>
+      </div>
+    `;
+  }
+  return `<div class="${lyricsClass}">${escapeHtml(cleanedLyrics)}</div>`;
+}
+
+function estimateVisualLines(text, maxUnits = 47) {
+  return String(text || "")
+    .split(/\r?\n/)
+    .reduce((sum, line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return sum + 1.0; // Blank stanza line = 1 full visual line in pre-line
+      // Calibrated to actual 3.8in print column at 10.2pt: ~47 Latin chars or ~31 Malayalam chars per line
+      let units = 0;
+      for (let i = 0; i < trimmed.length; i++) {
+        const code = trimmed.charCodeAt(i);
+        units += code >= 0x0d00 && code <= 0x0d7f ? 1.52 : 1.0;
+      }
+      return sum + Math.max(1, Math.ceil(units / maxUnits));
+    }, 0);
+}
+
+function splitTextIntoTwoCols(text) {
+  const cleanText = String(text || "").trim();
+  const stanzas = cleanText.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
+  if (stanzas.length >= 2) {
+    const weights = stanzas.map((st) => estimateVisualLines(st) + 1);
+    const total = weights.reduce((a, b) => a + b, 0);
+    let bestIdx = 1;
+    let bestDiff = Infinity;
+    let acc = 0;
+    for (let i = 0; i < stanzas.length - 1; i++) {
+      acc += weights[i];
+      const diff = Math.abs(total / 2 - acc);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestIdx = i + 1;
+      }
+    }
+    return [stanzas.slice(0, bestIdx).join("\n\n"), stanzas.slice(bestIdx).join("\n\n")];
+  }
+  const lines = cleanText.split(/\r?\n/);
+  const mid = Math.ceil(lines.length / 2);
+  return [lines.slice(0, mid).join("\n"), lines.slice(mid).join("\n")];
+}
+
+function getTwoColSplitHeight(cleanedLyrics, langChoice) {
+  const parts = splitLyricsByScript(cleanedLyrics);
+  if (langChoice === "both-sep" && parts.isBilingual) {
+    return Math.max(estimateVisualLines(parts.ml), estimateVisualLines(parts.en)) + 1.2;
+  }
+  const targetText =
+    langChoice === "ml"
+      ? (parts.ml || cleanedLyrics)
+      : langChoice === "en"
+      ? (parts.en || cleanedLyrics)
+      : cleanedLyrics;
+  const [col1, col2] = splitTextIntoTwoCols(targetText);
+  return Math.max(estimateVisualLines(col1), estimateVisualLines(col2));
+}
+
+function renderTwoColSplitHtml(cleanedLyrics, langChoice, lyricsClass) {
+  const parts = splitLyricsByScript(cleanedLyrics);
+  // Bilingual in "both-sep" -> Malayalam in Col 1, English/Manglish in Col 2 side-by-side!
+  if (langChoice === "both-sep" && parts.isBilingual) {
+    return `
+      <div class="sb-2col-split">
+        <div class="sb-2col-pane">
+          <div class="sb-script-label">മലയാളം</div>
+          <div class="${lyricsClass}">${escapeHtml(parts.ml)}</div>
+        </div>
+        <div class="sb-2col-pane sb-2col-right">
+          <div class="sb-script-label">English / Manglish</div>
+          <div class="${lyricsClass}">${escapeHtml(parts.en)}</div>
+        </div>
+      </div>
+    `;
+  }
+  const targetText =
+    langChoice === "ml"
+      ? (parts.ml || cleanedLyrics)
+      : langChoice === "en"
+      ? (parts.en || cleanedLyrics)
+      : cleanedLyrics;
+  const [col1, col2] = splitTextIntoTwoCols(targetText);
+  if (!col2) {
+    return `<div class="${lyricsClass}">${escapeHtml(col1)}</div>`;
+  }
+  return `
+    <div class="sb-2col-split">
+      <div class="sb-2col-pane"><div class="${lyricsClass}">${escapeHtml(col1)}</div></div>
+      <div class="sb-2col-pane sb-2col-right"><div class="${lyricsClass}">${escapeHtml(col2)}</div></div>
+    </div>
+  `;
+}
+
+function getPrintableSongTitle(song, cleanedLyrics, langChoice) {
+  const rawTitle = String((song && song.title) || "").trim();
+  if (langChoice !== "en" || !/[\u0D00-\u0D7F]/.test(rawTitle)) {
+    return rawTitle;
+  }
+  // 1. If the title itself contains an English part (e.g., "മലയാളം (English)" or "മലയാളം - English")
+  const latinInTitle = rawTitle.replace(/[\u0D00-\u0D7F]+/g, " ").replace(/[()\[\]–—\-:|/]+/g, " ").replace(/\s+/g, " ").trim();
+  if (latinInTitle.length >= 3 && /[A-Za-z]{3,}/.test(latinInTitle)) {
+    return latinInTitle;
+  }
+  // 2. Derive clean English/Manglish title from the first line of the song's English/Manglish lyrics
+  const parts = splitLyricsByScript(cleanedLyrics);
+  if (parts.en) {
+    const firstLine = parts.en.split(/\r?\n/).map((l) => l.trim()).find((l) => /[A-Za-z]{2,}/.test(l));
+    if (firstLine) {
+      let cleanLine = firstLine.replace(/[,.;:!?"'()]+$/g, "").trim();
+      if (cleanLine.length > 44) {
+        cleanLine = cleanLine.slice(0, 44).replace(/\s+\S*$/, "").trim();
+      }
+      if (cleanLine) return cleanLine;
+    }
+  }
+  // 3. Fallback: title-case slug from source_url if present (e.g. madely.us/lyrics/yahoodhiyayile-oru-gramathil/)
+  if (song && song.source_url) {
+    const slugMatch = String(song.source_url).match(/\/([a-z0-9-]+)\/?$/i);
+    if (slugMatch) {
+      return slugMatch[1]
+        .split("-")
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(" ");
+    }
+  }
+  return rawTitle;
+}
+
+function getEffectiveVisualLines(cleanedLyrics, langChoice) {
+  const parts = splitLyricsByScript(cleanedLyrics);
+  if (langChoice === "ml") return estimateVisualLines(parts.ml || cleanedLyrics);
+  if (langChoice === "en") return estimateVisualLines(parts.en || cleanedLyrics);
+  if (parts.isBilingual) {
+    return estimateVisualLines(parts.ml) + estimateVisualLines(parts.en) + 3.2;
+  }
+  return estimateVisualLines(cleanedLyrics);
+}
+
+function createPrintMeasureSandbox() {
+  const host = document.createElement("div");
+  host.className = "sb-measure-sandbox sb-print-mode";
+  host.setAttribute("aria-hidden", "true");
+  document.body.appendChild(host);
+
+  // Measure exact usable printable height (9.85in out of Letter's 10.38in -> ~51px safe cushion, also fits A4!)
+  const probe = document.createElement("div");
+  probe.style.height = "9.85in";
+  host.appendChild(probe);
+  const pageHeightPx = Math.floor(probe.getBoundingClientRect().height) || 945;
+  host.innerHTML = "";
+
+  const slot = document.createElement("div");
+  host.appendChild(slot);
+
+  return {
+    pageHeightPx,
+    measureHtml(html) {
+      slot.innerHTML = html;
+      return Math.ceil(slot.getBoundingClientRect().height);
+    },
+    destroy() {
+      host.remove();
+    }
+  };
+}
+
+function buildOptimalTwoColSpread(sandbox, cleanedLyrics, langChoice, lyricsClass) {
+  const parts = splitLyricsByScript(cleanedLyrics);
+  if (langChoice === "both-sep" && parts.isBilingual) {
+    return renderTwoColSplitHtml(cleanedLyrics, langChoice, lyricsClass);
+  }
+  const targetText =
+    langChoice === "ml"
+      ? (parts.ml || cleanedLyrics)
+      : langChoice === "en"
+      ? (parts.en || cleanedLyrics)
+      : cleanedLyrics;
+  const cleanText = String(targetText || "").trim();
+  const stanzas = cleanText.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
+
+  if (stanzas.length < 2) {
+    return renderTwoColSplitHtml(cleanedLyrics, langChoice, lyricsClass);
+  }
+
+  // Start near heuristic midpoint and check neighboring stanza split points in real DOM for exact min height!
+  const weights = stanzas.map((st) => estimateVisualLines(st) + 1);
+  const total = weights.reduce((a, b) => a + b, 0);
+  let midIdx = 1;
+  let bestDiff = Infinity;
+  let acc = 0;
+  for (let i = 0; i < stanzas.length - 1; i++) {
+    acc += weights[i];
+    const diff = Math.abs(total / 2 - acc);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      midIdx = i + 1;
+    }
+  }
+
+  const candidates = [];
+  for (let k = Math.max(1, midIdx - 1); k <= Math.min(stanzas.length - 1, midIdx + 1); k++) {
+    candidates.push(k);
+  }
+
+  let bestHtml = "";
+  let bestPx = Infinity;
+  for (const k of candidates) {
+    const col1 = stanzas.slice(0, k).join("\n\n");
+    const col2 = stanzas.slice(k).join("\n\n");
+    const html = `
+      <div class="sb-2col-split">
+        <div class="sb-2col-pane"><div class="${lyricsClass}">${escapeHtml(col1)}</div></div>
+        <div class="sb-2col-pane sb-2col-right"><div class="${lyricsClass}">${escapeHtml(col2)}</div></div>
+      </div>
+    `;
+    const px = sandbox.measureHtml(html);
+    if (px < bestPx) {
+      bestPx = px;
+      bestHtml = html;
+    }
+  }
+  return bestHtml || renderTwoColSplitHtml(cleanedLyrics, langChoice, lyricsClass);
+}
+
+function printSongbook(mode = "all") {
+  closeModal("songbook-print-modal");
+  const songs = getCombinedSongs();
+  if (!songs.length) return showToast("No songs available to print");
+
+  const sheet = document.getElementById("print-backup-sheet");
+  if (!sheet) return window.print();
+
+  const langChoice = document.getElementById("sb-print-lang")?.value || "both-sep";
+  const langLabel =
+    langChoice === "ml"
+      ? "Malayalam"
+      : langChoice === "en"
+      ? "English / Manglish"
+      : "Malayalam & English";
+
+  const clean = (txt) => (window.CarolSongbook && window.CarolSongbook.cleanLyrics ? window.CarolSongbook.cleanLyrics(txt) : String(txt || "").replace(/\[\s*[FMA]\s*\]\s*/gi, "").trim());
+  const w = CFG.WARDS[activeWardId];
+  const seasonName = (wardPayload && wardPayload.active_season && wardPayload.active_season.name) || "Christmas Carol";
+  const printedAt = new Date().toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+
+  const emblemSvg = `
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 1.2L13.3 5.2L17.2 6.2L13.3 7.2L12 11.2L10.7 7.2L6.8 6.2L10.7 5.2L12 1.2Z" fill="#B45309" />
+      <polygon points="12,8.5 7,15.5 17,15.5" fill="#065F46" />
+      <polygon points="12,12.5 5,20.5 19,20.5" fill="#047857" />
+      <rect x="11" y="20.5" width="2" height="2.3" rx="0.6" fill="#92400E" />
+    </svg>
+  `;
+
+  const sandbox = createPrintMeasureSandbox();
+  try {
+    const PAGE_PX = sandbox.pageHeightPx;
+
+    if (mode === "current") {
+      const idx = window.CarolSongbook.getActiveIdx();
+      const s = songs[idx] || songs[0];
+      const songNum = idx + 1;
+      const lyrics = clean(s.lyrics || "");
+      const displayTitle = getPrintableSongTitle(s, lyrics, langChoice);
+      const lyricsHtml = buildOptimalTwoColSpread(sandbox, lyrics, langChoice, "sb-single-lyrics");
+
+      const buildSingleHtml = (tierCls) => `
+        <div class="sb-single-wrap ${tierCls}">
+          <div class="sb-print-cover">
+            <div class="sb-cover-top">
+              ${emblemSvg}
+              <div>
+                <div class="sb-cover-church">${escapeHtml(CFG.churchName)}</div>
+                <div class="sb-cover-title">${escapeHtml(seasonName)} Songbook — ${escapeHtml(w.full)}</div>
+              </div>
+            </div>
+            <div class="sb-cover-meta">1-Page 2-Col Sheet • #${songNum} • ${escapeHtml(langLabel)}</div>
+          </div>
+          <div class="sb-single-card">
+            <div class="sb-single-head">
+              <span class="sb-num-badge">${songNum}</span>
+              <h1 class="sb-single-title">${escapeHtml(displayTitle)}</h1>
+            </div>
+            <div class="sb-single-body">${lyricsHtml}</div>
+          </div>
+          <div class="sb-print-footer">
+            <span>${escapeHtml(w.full)} • ${escapeHtml(seasonName)}</span>
+            <span>Printed ${escapeHtml(printedAt)}</span>
+          </div>
+        </div>
+      `;
+
+      // Automatically pick the largest readable font tier that fits cleanly on 1 single page!
+      let finalHtml = buildSingleHtml("");
+      if (sandbox.measureHtml(finalHtml) > PAGE_PX) {
+        finalHtml = buildSingleHtml("sb-single-compact");
+        if (sandbox.measureHtml(finalHtml) > PAGE_PX) {
+          finalHtml = buildSingleHtml("sb-single-ultra");
+        }
+      }
+      sheet.innerHTML = finalHtml;
+    } else {
+      // Filter full songbook to songs matching the selected script (keeping original sequence numbers!)
+      const filtered = songs
+        .map((s, i) => {
+          const cleaned = clean(s.lyrics || "");
+          return { song: s, num: i + 1, cleaned, displayTitle: getPrintableSongTitle(s, cleaned, langChoice) };
+        })
+        .filter((item) => {
+          if (langChoice === "both-sep") return true;
+          const p = splitLyricsByScript(item.cleaned);
+          if (langChoice === "ml") return Boolean(p.ml);
+          if (langChoice === "en") return Boolean(p.en);
+          return true;
+        });
+
+      if (!filtered.length) {
+        return showToast(`No songs found with ${langLabel} lyrics`);
+      }
+
+      const tocHtml = filtered
+        .map((item) => `<span class="sb-toc-item"><strong>${item.num}.</strong> ${escapeHtml(item.displayTitle)}</span>`)
+        .join("");
+
+      const coverAndTocHtml = `
+        <div class="sb-print-cover">
+          <div class="sb-cover-top">
+            ${emblemSvg}
+            <div>
+              <div class="sb-cover-church">${escapeHtml(CFG.churchName)}</div>
+              <div class="sb-cover-title">${escapeHtml(seasonName)} Songbook — ${escapeHtml(w.full)}</div>
+            </div>
+          </div>
+          <div class="sb-cover-meta">${filtered.length} Songs • ${escapeHtml(langLabel)} • ${escapeHtml(printedAt)}</div>
+        </div>
+        <div class="sb-toc">${tocHtml}</div>
+      `;
+
+      const coverTocPx = sandbox.measureHtml(coverAndTocHtml);
+      const PAGE1_PX = Math.max(240, PAGE_PX - coverTocPx - 8);
+      const ROW_GAP_PX = 8;
+
+      // GENERIC EXACT-DOM SONG MEASUREMENT (Language- & Font-Agnostic!):
+      // Measure every song in BOTH 1-col half-width AND pixel-balanced 2-col spread,
+      // then pick the most space-efficient layout automatically.
+      const longBlocks = [];
+      const shortSongs = [];
+
+      const buildTwoColCard = (item, splitHtml, tierCls = "") => `
+        <article class="sb-long-song-card ${tierCls}">
+          <div class="sb-song-head">
+            <span class="sb-num-badge">${item.num}</span>
+            <h2 class="sb-song-title">${escapeHtml(item.displayTitle)}</h2>
+          </div>
+          ${splitHtml}
+        </article>
+      `;
+
+      const buildOneColBlock = (item) => {
+        const lyricsHtml = renderPrintableLyricsHtml(item.cleaned, langChoice, "sb-song-lyrics");
+        return `
+          <article class="sb-song-block">
+            <div class="sb-song-head">
+              <span class="sb-num-badge">${item.num}</span>
+              <h2 class="sb-song-title">${escapeHtml(item.displayTitle)}</h2>
+            </div>
+            ${lyricsHtml}
+          </article>
+        `;
+      };
+
+      for (const item of filtered) {
+        const oneColHtml = buildOneColBlock(item);
+        const singleColPx = sandbox.measureHtml(`<div class="sb-grid-row">${oneColHtml}<article class="sb-song-block"></article></div>`);
+
+        const splitHtml = buildOptimalTwoColSpread(sandbox, item.cleaned, langChoice, "sb-song-lyrics");
+        let twoColHtml = buildTwoColCard(item, splitHtml, "");
+        let twoColPx = sandbox.measureHtml(twoColHtml);
+
+        // Adaptive font-tier fallback ONLY if a marathon song exceeds 1 full page
+        if (twoColPx > PAGE_PX) {
+          twoColHtml = buildTwoColCard(item, splitHtml, "sb-dense");
+          twoColPx = sandbox.measureHtml(twoColHtml);
+          if (twoColPx > PAGE_PX) {
+            twoColHtml = buildTwoColCard(item, splitHtml, "sb-ultra-dense");
+            twoColPx = sandbox.measureHtml(twoColHtml);
+          }
+        }
+
+        // Short songs (<= 43% of page height in 1 column) can pair side-by-side cleanly!
+        if (singleColPx <= PAGE_PX * 0.43) {
+          shortSongs.push({ item, oneColHtml, singleColPx, twoColHtml, twoColPx });
+        } else {
+          longBlocks.push({ heightPx: twoColPx, orderNum: item.num, html: twoColHtml });
+        }
+      }
+
+      // Pair short songs of similar rendered pixel height side-by-side (zero wasted column gap)
+      shortSongs.sort((a, b) => b.singleColPx - a.singleColPx || a.item.num - b.item.num);
+      const pairBlocks = [];
+      for (let i = 0; i < shortSongs.length; i += 2) {
+        const pair = shortSongs.slice(i, i + 2);
+        if (pair.length === 1) {
+          const solo = pair[0];
+          if (solo.twoColPx < solo.singleColPx * 0.78) {
+            pairBlocks.push({ heightPx: solo.twoColPx, orderNum: solo.item.num, html: solo.twoColHtml });
+          } else {
+            const html = `<div class="sb-grid-row sb-grid-row-single">${solo.oneColHtml}</div>`;
+            pairBlocks.push({ heightPx: sandbox.measureHtml(html), orderNum: solo.item.num, html });
+          }
+          continue;
+        }
+        // Order left/right ascending by song number for natural reading
+        pair.sort((a, b) => a.item.num - b.item.num);
+        const rowHtml = `<div class="sb-grid-row">${pair[0].oneColHtml}${pair[1].oneColHtml}</div>`;
+        pairBlocks.push({
+          heightPx: sandbox.measureHtml(rowHtml),
+          orderNum: pair[0].item.num,
+          html: rowHtml
+        });
+      }
+
+      // BEST-FIT DECREASING (BFD) EXACT-PIXEL PAGE BIN PACKING:
+      // Packs 2-3 songs per page wherever physically possible, with ZERO mid-song splits & GUARANTEED Page 1 songs!
+      const allBlocks = [...longBlocks, ...pairBlocks].sort((a, b) => b.heightPx - a.heightPx || a.orderNum - b.orderNum);
+      const pages = [{ usedPx: 0, budgetPx: PAGE1_PX, blocks: [] }];
+
+      for (const blk of allBlocks) {
+        let bestPage = null;
+        let bestSlack = Infinity;
+        for (const pg of pages) {
+          const needed = blk.heightPx + (pg.blocks.length > 0 ? ROW_GAP_PX : 0);
+          const slack = pg.budgetPx - (pg.usedPx + needed);
+          if (slack >= 0 && slack < bestSlack) {
+            bestSlack = slack;
+            bestPage = pg;
+          }
+        }
+        if (bestPage) {
+          const needed = blk.heightPx + (bestPage.blocks.length > 0 ? ROW_GAP_PX : 0);
+          bestPage.blocks.push(blk);
+          bestPage.usedPx += needed;
+        } else {
+          pages.push({ usedPx: blk.heightPx, budgetPx: PAGE_PX, blocks: [blk] });
+        }
+      }
+
+      // Safety net: if EVERY block exceeded Page 1's post-Cover+TOC height, move the shortest block onto Page 1
+      if (pages[0].blocks.length === 0 && pages.length > 1) {
+        let bestPgIdx = 1;
+        let bestBlkIdx = 0;
+        let minPx = Infinity;
+        for (let p = 1; p < pages.length; p++) {
+          pages[p].blocks.forEach((b, bi) => {
+            if (b.heightPx < minPx) {
+              minPx = b.heightPx;
+              bestPgIdx = p;
+              bestBlkIdx = bi;
+            }
+          });
+        }
+        const [moved] = pages[bestPgIdx].blocks.splice(bestBlkIdx, 1);
+        if (moved) pages[0].blocks.push(moved);
+      }
+
+      const nonEmptyPages = pages.filter((pg) => pg.blocks.length > 0);
+      // Sort blocks within each page by original #num ascending so songs on the same page read naturally
+      nonEmptyPages.forEach((pg) => pg.blocks.sort((a, b) => a.orderNum - b.orderNum));
+
+      const rowHtmlParts = nonEmptyPages.map((pg, idx) =>
+        `<div class="sb-packed-page ${idx > 0 ? "pb-page-break" : ""}">${pg.blocks.map((b) => b.html).join("")}</div>`
+      );
+
+      sheet.innerHTML = `
+        <div class="sb-booklet-wrap">
+          ${coverAndTocHtml}
+          <div class="sb-grid-booklet">${rowHtmlParts.join("")}</div>
+          <div class="sb-print-footer">
+            <span>St. Mary's Syro Malabar Catholic Church • ${escapeHtml(w.full)}</span>
+            <span>Merry Christmas &amp; Joyful Caroling</span>
+          </div>
+        </div>
+      `;
+    }
+  } finally {
+    sandbox.destroy();
+  }
+
+  sheet.classList.add("sb-print-mode");
+  document.documentElement.classList.add("printing-songbook");
+  window.addEventListener(
+    "afterprint",
+    () => {
+      document.documentElement.classList.remove("printing-songbook");
+    },
+    { once: true }
+  );
+  setTimeout(() => window.print(), 70);
+}
+
 function openEditCurrentSong() {
   const songs = getCombinedSongs();
   const cur = songs[window.CarolSongbook.getActiveIdx()];
@@ -2884,7 +3451,7 @@ function openEditCurrentSong() {
   document.getElementById("new-song-url").value = cur.source_url || "";
   document.getElementById("new-song-title").value = cur.title || "";
   document.getElementById("new-song-audio").value = cur.karaoke_audio_url || "";
-  document.getElementById("new-song-lyrics").value = cur.lyrics || "";
+  document.getElementById("new-song-lyrics").value = window.CarolSongbook.cleanLyrics(cur.lyrics || "");
 
   const isAdmin = adminSession.unlocked && adminSession.wardId === activeWardId;
   const noteEl = document.getElementById("song-submit-note");
@@ -2924,7 +3491,7 @@ async function fetchLyricsFromUrl() {
     const res = await window.CarolSongbook.fetchFromUrl(url);
     if (res.title) document.getElementById("new-song-title").value = res.title;
     if (res.karaoke_audio_url) document.getElementById("new-song-audio").value = res.karaoke_audio_url;
-    document.getElementById("new-song-lyrics").value = res.lyrics;
+    document.getElementById("new-song-lyrics").value = window.CarolSongbook.cleanLyrics(res.lyrics || "");
     statusEl.textContent = res.karaoke_audio_url
       ? "✓ Lyrics + Karaoke Audio Track detected! Review & tap Save."
       : "✓ Lyrics imported! Review & tap Save to Songbook.";
@@ -2939,7 +3506,7 @@ async function fetchLyricsFromUrl() {
 async function saveNewSong() {
   const editId = (document.getElementById("edit-song-id")?.value || "").trim();
   const title = document.getElementById("new-song-title").value.trim();
-  const lyrics = document.getElementById("new-song-lyrics").value.trim();
+  const lyrics = window.CarolSongbook.cleanLyrics(document.getElementById("new-song-lyrics").value);
   const karaoke_audio_url = document.getElementById("new-song-audio").value.trim();
   const source_url = document.getElementById("new-song-url").value.trim();
   const submitted_by = (document.getElementById("new-song-submitter")?.value || "").trim() || "Ward Member";
@@ -4236,13 +4803,18 @@ function copyWhatsAppWardInvite() {
   const groupName = (wardPayload && wardPayload.ward_settings && wardPayload.ward_settings.whatsapp_group_name) || w.defaultWaGroup;
   const link = `${CFG.publicBaseUrl}?ward=${activeWardId}`;
   const msg =
-    `🎄 *${w.full}* 🎄\n` +
-    `🎅 *Santa & our carol team are coming!*\n\n` +
-    `🕒 *Live ETA* — Track carol arrival\n` +
-    `🧭 *1-Tap Nav* — Maps & Waze\n` +
-    `🎵 *Songbook* — Lyrics & karaoke\n\n` +
-    `📲 *Open App:* ${link}\n` +
-    `🔑 *Ward PIN: ${code}* _(enter once!)_`;
+    `🎄 *${w.full}*\n` +
+    `🎅 *Santa & our Carol Team are coming!*\n\n` +
+    `*What you can do in the app:*\n` +
+    `• 🕒 *Live ETA & Search* — Find your home’s exact arrival time\n` +
+    `• 🗺️ *Live Route Map* — Track Santa & view all carol days\n` +
+    `• 🧭 *1-Tap Navigation* — Google Maps, Apple Maps & Waze\n` +
+    `• 🎵 *Songbook & Karaoke* — Numbered lyrics, audio & hymnal print\n` +
+    `• 📲 *Heads-Up & Sync* — Instant updates from your Coordinator\n` +
+    `• 🌙 *Easy Reading* — Night/Snow theme, Large Print (Aa+) & Offline App\n\n` +
+    `📲 *Open App:*\n${link}\n\n` +
+    `🔑 *Ward PIN:* \`${code}\`\n` +
+    `_(Enter PIN once — stays unlocked! Tap *Install App* at the bottom for offline use.)_`;
   copyText(msg, `Family Invite copied! Select "${groupName}" in WhatsApp`);
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
 }
@@ -4251,12 +4823,13 @@ function copyWhatsAppCoordinatorInvite() {
   const seasonYear = (wardPayload && wardPayload.active_season && wardPayload.active_season.year) || new Date().getFullYear();
   const msg =
     `🎄 *Coordinator Guide — Carol ${seasonYear}* 🎅\n\n` +
-    `Plan & run your ward's carol smoothly!\n` +
-    `⚡ *Auto-Sort* — Shortest route\n` +
-    `🗺️ *Route Map* — Miles & pin edits\n` +
-    `⏱️ *Live Sync* — Auto ETAs & PDF\n\n` +
-    `📲 ${CFG.publicBaseUrl}\n` +
-    `🔓 Tap *🔒* → *⚙️* to manage your ward`;
+    `Plan, optimize & run your ward’s carol smoothly!\n` +
+    `• ⚡ *Auto-Sort Route* — Paste list & get the shortest drive\n` +
+    `• 🗺️ *Interactive Map* — View miles, add/move/delete pins\n` +
+    `• ⏱️ *Live Sync & Alerts* — Auto ETAs, 20m timer & broadcasts\n` +
+    `• 🖨️ *Print / PDF* — Schedule + Map packet & 2-col Songbook\n\n` +
+    `📲 *Open App:*\n${CFG.publicBaseUrl}\n\n` +
+    `🔓 Tap *🔒* (top right) → *⚙️* to manage your ward`;
   copyText(msg, "Coordinator Invite copied! Select your Coordinators group in WhatsApp");
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
 }
