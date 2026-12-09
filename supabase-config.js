@@ -129,7 +129,305 @@ To you and your kin;
 Good tidings for Christmas
 And a Happy New Year!`
     }
-  ]
+  ],
+
+  // Ward-specific songbook additions (only loaded for the matching ward ID; other wards untouched)
+  WARD_DEFAULT_SONGS: {
+    W2: [
+      {
+        id: "builtin-w2-k1",
+        title: "Kids Song 1 – Jingle Bells",
+        lang: "English",
+        karaoke_audio_url: "",
+        lyrics: `Dashing through the snow
+In a one horse open sleigh
+O'er the fields we go
+Laughing all the way
+Bells on bob tails ring
+Making spirits bright
+What fun it is to laugh and sing
+A sleighing song tonight
+
+Oh, jingle bells, jingle bells
+Jingle all the way
+Oh, what fun it is to ride
+In a one horse open sleigh
+Jingle bells, jingle bells
+Jingle all the way
+Oh, what fun it is to ride
+In a one horse open sleigh
+
+A day or two ago
+I thought I'd take a ride
+And soon Miss Fanny Bright
+Was seated by my side
+The horse was lean and lank
+Misfortune seemed his lot
+He got into a drifted bank
+And we, we got upsot
+
+Oh, jingle bells, jingle bells
+Jingle all the way
+Oh, what fun it is to ride
+In a one horse open sleigh
+Jingle bells, jingle bells
+Jingle all the way
+Oh, what fun it is to ride
+In a one horse open sleigh yeah`
+      },
+      {
+        id: "builtin-w2-k2",
+        title: "Kids Song 2 – Deck The Hall",
+        lang: "English",
+        karaoke_audio_url: "",
+        lyrics: `Deck the hall with boughs of holly
+Fa la la la la, la la la la
+'Tis the season to be jolly
+Fa la la la la, la la la la
+Don we now our gay apparel
+Fa la la, la la la, la la la
+Troll the ancient yuletide carol
+Fa la la la la, la la la la
+
+See the blazing yule before us
+Fa la la la la, la la la la
+Strike the harp and join the chorus
+Fa la la la la, la la la la
+Follow me in merry measure
+Fa la la, la la la, la la la
+While I tell of yuletide treasure
+Fa la la la la, la la la la
+
+Fast away the old year passes
+Fa la la la la, la la la la
+Hail the new, ye lads and lasses
+Fa la la la la, la la la la
+Sing we joyous, all together
+Fa la la, la la la, la la la
+Heedless of the wind and weather
+Fa la la la la, la la la la`
+      },
+      {
+        id: "builtin-w2-k3",
+        title: "Kids Song 3 – Silent Night",
+        lang: "English",
+        karaoke_audio_url: "",
+        lyrics: `Silent night, holy night
+All is calm, all is bright
+Round yon virgin, mother and child
+Holy infant so tender and mild
+Sleep in heavenly peace
+Sleep in heavenly peace
+
+Silent night, holy night
+Shepherds quake at the sight
+Glories stream from heaven afar
+Heav'nly hosts sing Alleluia
+Christ the savior is born
+Christ the savior is born
+
+Silent night, holy night
+Son of God, love's pure light
+Radiant beams from thy holy face
+With the dawn of redeeming grace
+Jesus Lord, at thy birth
+Jesus Lord, at thy birth`
+      },
+      {
+        id: "builtin-w2-k4",
+        title: "Kids Song 4 – Santa Claus is Coming to Town",
+        lang: "English",
+        karaoke_audio_url: "",
+        lyrics: `You better watch out
+You better not cry
+Better not pout
+I'm telling you why
+Santa Claus is coming to town
+He's making a list
+And checking it twice;
+He's gonna find out Who's naughty and nice
+Santa Claus is coming to town
+He sees you when you're sleeping
+He knows when you're awake
+He knows if you've been bad or good
+So be good for goodness sake!
+Oh! You better watch out!
+You better not cry
+Better not pout
+I'm telling you why
+Santa Claus is coming to town
+Santa Claus is coming to town`
+      },
+      {
+        id: "builtin-w2-k5",
+        title: "Kids Song 5 – Rudolph the red nosed reindeer",
+        lang: "English",
+        karaoke_audio_url: "",
+        lyrics: `Rudolph, the red-nosed reindeer
+had a very shiny nose.
+And if you ever saw him,
+you would even say it glows.
+
+All of the other reindeer
+used to laugh and call him names.
+They never let poor Rudolph
+join in any reindeer games.
+
+Then one foggy Christmas Eve,
+Santa came to say,
+"Rudolph, with your nose so bright,
+won't you guide my sleigh tonight?"
+
+Then all the reindeer loved him
+as they shouted out with glee,
+"Rudolph, the red-nosed reindeer,
+you'll go down in history!"`
+      },
+      {
+        id: "builtin-w2-a1",
+        title: "Adult Song 1",
+        lang: "Malayalam",
+        karaoke_audio_url: "",
+        lyrics: `ദൈവം പിറക്കുന്നു മനുഷ്യനായി ബത്ലെഹേമിൽ
+മഞ്ഞുപെയ്യുന്ന മലമടക്കിൽ..
+ഹല്ലേലൂയാ..ഹല്ലേലൂയാ1
+
+മണ്ണിലും വിണ്ണിലും മന്ദഹാസം പെയ്യും
+മധുരമനോഹരഗാനം..
+ഹല്ലേലൂയാ..ഹല്ലേലൂയാ... (ദൈവം പിറക്കുന്നു..)
+
+പാതിരാവിൽ മഞ്ഞേറ്റീറനായ്..
+പാരിന്റെ നാഥൻ പിറക്കുകയായ് (2)
+പാടിയാർക്കൂ വീണമിട്ടൂ..
+ദൈവത്തിൻ ദാസരെ ഒന്നു ചേരൂ (2) (ദൈവം പിറക്കുന്നു..)`
+      },
+      {
+        id: "builtin-w2-a2",
+        title: "Adult Song 2",
+        lang: "Malayalam",
+        karaoke_audio_url: "",
+        lyrics: `ശാന്ത രാത്രി തിരു രാത്രി
+പുൽകൂടിലിൽ പൂത്തൊരു രാത്രി..
+വിണ്ണിലെ താരക ദൂതരിറങ്ങിയ
+മണ്ണിൻ സമാധാന രാത്രി..
+
+ഉണ്ണി പിറന്നൂ ഉണ്ണിയേശു പിറന്നൂ (3) (ശാന്ത..)
+
+ദാവീദിൻ പട്ടണം പോലെ
+പാതകൾ നമ്മളലകരിച്ചു .(2)
+വീഞ്ഞു പകരുന്ന മണ്ണിൽ നിന്നും
+വീണ്ടും മനസ്സുകൾ പാടി (ഉണ്ണി പിറന്നൂ..)`
+      },
+      {
+        id: "builtin-w2-a3",
+        title: "Adult Song 3",
+        lang: "Malayalam",
+        karaoke_audio_url: "",
+        lyrics: `യേശു രാജൻ പിറന്നല്ലോ
+ഇന്ന് നമുക്കായി
+കന്യകയിൽ സൂനുവായി
+ബെത്ലെഹേമിൽ .....(2)
+
+പാടാം പാടാം ആർതുപാടിടാം
+പാടാം പാടാം ആർതുപാടിടാം
+
+ധൂതഗണം ചെർന്നുപാടി ഹല്ലേലൂയാ
+ആട്ടിടയർ യാത്ര യായി ബെത്ലെഹേമിൽ -(2)
+
+പാടാം പാടാം ആർതുപാടിടാം
+പാടാം പാടാം ആർതുപാടിടാം
+
+ഉന്നതത്തിൽ ദൈവത്തിനു മഹത്വം പാടാം
+അത്യുത്ഭുതം ലോകത്തെങ്ങും സമാധാനമേ - (2)
+
+പാടാം പാടാം ആർതുപാടിടാം
+പാടാം പാടാം ആർതുപാടിടാം`
+      },
+      {
+        id: "builtin-w2-a4",
+        title: "Adult Song 4",
+        lang: "Malayalam",
+        karaoke_audio_url: "",
+        lyrics: `ബെത്ലെഹേം പുരിയിലായ് വന്നു പിറന്നൂ യേശു
+ലോക പാപം നീക്കുവാനായ് പാരിതിൽ മനുജനായ്
+വന്നല്ലോ ഈ രാവിൽ നാഥൻ
+മറിയത്തിൻ മകനായി മന്നിൽ (2)
+പോയിടാം കൂട്ടരേ സ്വർലോക നാഥന്റെ
+ജനനത്തെ ലോകമെങ്ങും ഘോഷിച്ചിടാം (2)
+
+തപ്പു താള മേളമൊടെ ഒത്തുചേർന്നു പാടിടാം
+സ്വർഗ്ഗ നാഥൻ ഭൂവിൽ വന്ന സുദിനം
+ആർത്തു പാടി ഘോഷിച്ചിടാം.....
+ഇന്നു ആർത്തു പാടി ഘോഷിച്ചിടാം (2)
+
+രാജാധി രാജാവാം ശ്രീയേശു നാഥന്റെ
+തൃപ്പാദം കുമ്പിട്ടിടാം (2)
+ആമോദരായിന്നു ആനന്ദ ഗീതികളാൽ
+സമ്മോദം വാഴ്ത്തിപ്പാടാം (2)
+(പോയിടാം കൂട്ടരേ.........)`
+      },
+      {
+        id: "builtin-w2-a5",
+        title: "Adult Song 5",
+        lang: "Malayalam",
+        karaoke_audio_url: "",
+        lyrics: `രാജാവിൻ രാജവെഴുന്നള്ളുന്നു
+ദേവന്റെ ദേവൻ എഴുന്നള്ളുന്നു
+മലർവീധി ഒരുക്കി മാലാഖമാർ
+പുല്മെത്ത വിരിച്ചു ഇടയന്മാർ
+
+ഹല്ലേലൂയാ..ഹല്ലേലൂയാ. 3
+
+കന്യ മറിയത്തിൻ പുണ്യപുത്രൻ
+കൈവല്യ രൂപനായ് അവതരിച്ചു
+കാലിതോഴുത്തിലെ കൂരിരുട്ടിൽ
+കാലത്തിന് സ്വപ്നം തിളങ്ങിയല്ലോ  2
+(രാജാവിൻ....)`
+      },
+      {
+        id: "builtin-w2-a6",
+        title: "Adult Song 6",
+        lang: "Malayalam",
+        karaoke_audio_url: "",
+        lyrics: `പുൽക്കൂടിലിൽ കൽത്തൊട്ടിയിൽ
+മറിയത്തിൻ പൊൻമകനായി
+പണ്ടൊരു നാൾ ദൈവസുതൻ
+പിറന്നതിൻ ഓർമ്മ ദിനം (2)
+
+പോരൂ മണ്ണിലെ ഇടയന്മാരെ
+പാടൂ വിണ്ണിലെ മാലാഖകളേ (2)
+പാടൂ തംബുരുവും
+കിന്നരവും താളവുമായ് (പുൽക്കൂടിലിൽ...)`
+      },
+      {
+        id: "builtin-w2-a7",
+        title: "Adult Song 7",
+        lang: "Malayalam",
+        karaoke_audio_url: "",
+        lyrics: `ജിൽ ജിൽ ജിൽ, ജിൽ ജിൽ ജിൽ തുമ്പികളെ
+ലില്ലി പൂവിനും അല്ലി പൂവിനും ഇന്ന് പിറന്നാള്
+
+മാനത്തിന്റെ കുടകീഴിൽ
+താനെ പൂക്കണ പൂന്തോപ്പിൽ
+പൂക്കൾ ചിരിക്കുന്നു പൂക്കുയിൽ പാടുന്നു
+ഭൂമി നമുക്കൊരു പൂന്തൊട്ടിൽ 2
+Merry Christmas 3`
+      },
+      {
+        id: "builtin-w2-a8",
+        title: "Adult Song 8",
+        lang: "Malayalam",
+        karaoke_audio_url: "",
+        lyrics: `തത്ത മൈനകൾ കുയിലുകൾ ആകാശത്ത്
+ഒത്താടിപ്പാടിടുന്നു ജയമോടെ
+
+സംസം സംഭ്രമി അങ്ങുമിങ്ങും തിക്കളായി 2
+യേശുരാജൻ പുൽകൂട്ടിൽ പിറന്നലോ
+പിറന്നാലോ ഉണ്ണിയേശു പിറന്നേ 2
+താരക കൊടിയായി പിറന്നലോ .. 2`
+      }
+    ]
+  }
 };
 
 window.getSupabaseCredentials = function () {

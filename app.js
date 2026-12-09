@@ -2821,7 +2821,8 @@ function getCombinedSongs() {
   const sessionTitles = new Set(activeSession.map((s) => (s.title || "").trim().toLowerCase()));
   const sessionReplaces = new Set(activeSession.map((s) => s.replacesId).filter(Boolean));
 
-  const builtins = CFG.DEFAULT_SONGS.filter(
+  const wardBuiltins = (CFG.WARD_DEFAULT_SONGS && CFG.WARD_DEFAULT_SONGS[activeWardId]) || [];
+  const builtins = [...CFG.DEFAULT_SONGS, ...wardBuiltins].filter(
     (s) =>
       !hiddenIds.includes(s.id) &&
       !dbTitles.has((s.title || "").trim().toLowerCase()) &&
