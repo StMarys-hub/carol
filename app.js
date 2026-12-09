@@ -2883,6 +2883,16 @@ function openSongbookPrintModal() {
   document.getElementById("songbook-print-modal").classList.add("open");
 }
 
+function hasRealLyrics(text, script) {
+  const letterRe = script === "ml" ? /[\u0D00-\u0D7F]/ : /[A-Za-z]/;
+  const metaOnlyRe = /^\s*[\(\[]?\s*(song|tune|lyrics|music|singer|movie|film|album|by|credits?|source|note)\s*[:\-–—]/i;
+  const validLines = String(text || "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && letterRe.test(l) && !metaOnlyRe.test(l));
+  return validLines.length >= 2;
+}
+
 function splitLyricsByScript(cleanedLyrics) {
   const lines = String(cleanedLyrics || "").split(/\r?\n/);
   const ml = [];
@@ -2909,8 +2919,11 @@ function splitLyricsByScript(cleanedLyrics) {
   }
 
   const trimArr = (arr) => arr.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-  const mlText = trimArr(ml);
-  const enText = trimArr(en);
+  const rawMl = trimArr(ml);
+  const rawEn = trimArr(en);
+  // Ignore stray 1-line credit/tune notes (e.g. "(Song: ... by:") so empty songs never print in the wrong language!
+  const mlText = hasRealLyrics(rawMl, "ml") ? rawMl : "";
+  const enText = hasRealLyrics(rawEn, "en") ? rawEn : "";
   return {
     ml: mlText,
     en: enText,
@@ -2984,21 +2997,6 @@ function splitTextIntoTwoCols(text) {
   return [lines.slice(0, mid).join("\n"), lines.slice(mid).join("\n")];
 }
 
-function getTwoColSplitHeight(cleanedLyrics, langChoice) {
-  const parts = splitLyricsByScript(cleanedLyrics);
-  if (langChoice === "both-sep" && parts.isBilingual) {
-    return Math.max(estimateVisualLines(parts.ml), estimateVisualLines(parts.en)) + 1.2;
-  }
-  const targetText =
-    langChoice === "ml"
-      ? (parts.ml || cleanedLyrics)
-      : langChoice === "en"
-      ? (parts.en || cleanedLyrics)
-      : cleanedLyrics;
-  const [col1, col2] = splitTextIntoTwoCols(targetText);
-  return Math.max(estimateVisualLines(col1), estimateVisualLines(col2));
-}
-
 function renderTwoColSplitHtml(cleanedLyrics, langChoice, lyricsClass) {
   const parts = splitLyricsByScript(cleanedLyrics);
   // Bilingual in "both-sep" -> Malayalam in Col 1, English/Manglish in Col 2 side-by-side!
@@ -3068,16 +3066,6 @@ function getPrintableSongTitle(song, cleanedLyrics, langChoice) {
     }
   }
   return rawTitle;
-}
-
-function getEffectiveVisualLines(cleanedLyrics, langChoice) {
-  const parts = splitLyricsByScript(cleanedLyrics);
-  if (langChoice === "ml") return estimateVisualLines(parts.ml || cleanedLyrics);
-  if (langChoice === "en") return estimateVisualLines(parts.en || cleanedLyrics);
-  if (parts.isBilingual) {
-    return estimateVisualLines(parts.ml) + estimateVisualLines(parts.en) + 3.2;
-  }
-  return estimateVisualLines(cleanedLyrics);
 }
 
 function createPrintMeasureSandbox() {
@@ -3244,51 +3232,8 @@ function printSongbook(mode = "all") {
       }
       sheet.innerHTML = finalHtml;
     } else {
-      // Filter full songbook to songs matching the selected script (keeping original sequence numbers!)
-      const filtered = songs
-        .map((s, i) => {
-          const cleaned = clean(s.lyrics || "");
-          return { song: s, num: i + 1, cleaned, displayTitle: getPrintableSongTitle(s, cleaned, langChoice) };
-        })
-        .filter((item) => {
-          if (langChoice === "both-sep") return true;
-          const p = splitLyricsByScript(item.cleaned);
-          if (langChoice === "ml") return Boolean(p.ml);
-          if (langChoice === "en") return Boolean(p.en);
-          return true;
-        });
-
-      if (!filtered.length) {
-        return showToast(`No songs found with ${langLabel} lyrics`);
-      }
-
-      const tocHtml = filtered
-        .map((item) => `<span class="sb-toc-item"><strong>${item.num}.</strong> ${escapeHtml(item.displayTitle)}</span>`)
-        .join("");
-
-      const coverAndTocHtml = `
-        <div class="sb-print-cover">
-          <div class="sb-cover-top">
-            ${emblemSvg}
-            <div>
-              <div class="sb-cover-church">${escapeHtml(CFG.churchName)}</div>
-              <div class="sb-cover-title">${escapeHtml(seasonName)} Songbook — ${escapeHtml(w.full)}</div>
-            </div>
-          </div>
-          <div class="sb-cover-meta">${filtered.length} Songs • ${escapeHtml(langLabel)} • ${escapeHtml(printedAt)}</div>
-        </div>
-        <div class="sb-toc">${tocHtml}</div>
-      `;
-
-      const coverTocPx = sandbox.measureHtml(coverAndTocHtml);
-      const PAGE1_PX = Math.max(240, PAGE_PX - coverTocPx - 8);
-      const ROW_GAP_PX = 8;
-
-      // GENERIC EXACT-DOM SONG MEASUREMENT (Language- & Font-Agnostic!):
-      // Measure every song in BOTH 1-col half-width AND pixel-balanced 2-col spread,
-      // then pick the most space-efficient layout automatically.
-      const longBlocks = [];
-      const shortSongs = [];
+      const SPREAD_GAP_PX = 17; // 8px padding-bottom + 1px dashed border + 8px margin-bottom
+      const COL_SONG_GAP_PX = 17;
 
       const buildTwoColCard = (item, splitHtml, tierCls = "") => `
         <article class="sb-long-song-card ${tierCls}">
@@ -3300,10 +3245,10 @@ function printSongbook(mode = "all") {
         </article>
       `;
 
-      const buildOneColBlock = (item) => {
-        const lyricsHtml = renderPrintableLyricsHtml(item.cleaned, langChoice, "sb-song-lyrics");
+      const buildColSong = (item, scriptChoice) => {
+        const lyricsHtml = renderPrintableLyricsHtml(item.cleaned, scriptChoice, "sb-song-lyrics");
         return `
-          <article class="sb-song-block">
+          <article class="sb-col-song">
             <div class="sb-song-head">
               <span class="sb-num-badge">${item.num}</span>
               <h2 class="sb-song-title">${escapeHtml(item.displayTitle)}</h2>
@@ -3313,112 +3258,333 @@ function printSongbook(mode = "all") {
         `;
       };
 
-      for (const item of filtered) {
-        const oneColHtml = buildOneColBlock(item);
-        const singleColPx = sandbox.measureHtml(`<div class="sb-grid-row">${oneColHtml}<article class="sb-song-block"></article></div>`);
+      // Reusable Section Packer (scales cleanly to ANY number of songs & ANY number of lines!)
+      const buildSectionHtml = ({ scriptChoice, sectionTitleSuffix, metaPrefix, startNewPage }) => {
+        const filtered = songs
+          .map((s, i) => {
+            const cleaned = clean(s.lyrics || "");
+            return { song: s, num: i + 1, cleaned, displayTitle: getPrintableSongTitle(s, cleaned, scriptChoice) };
+          })
+          .filter((item) => {
+            if (!item.cleaned || !item.displayTitle) return false;
+            const p = splitLyricsByScript(item.cleaned);
+            if (scriptChoice === "ml") return Boolean(p.ml);
+            if (scriptChoice === "en") return Boolean(p.en);
+            return Boolean(p.ml || p.en);
+          });
 
-        const splitHtml = buildOptimalTwoColSpread(sandbox, item.cleaned, langChoice, "sb-song-lyrics");
-        let twoColHtml = buildTwoColCard(item, splitHtml, "");
-        let twoColPx = sandbox.measureHtml(twoColHtml);
+        if (!filtered.length) return "";
 
-        // Adaptive font-tier fallback ONLY if a marathon song exceeds 1 full page
-        if (twoColPx > PAGE_PX) {
-          twoColHtml = buildTwoColCard(item, splitHtml, "sb-dense");
-          twoColPx = sandbox.measureHtml(twoColHtml);
+        const tocHtml = filtered
+          .map((item) => `<span class="sb-toc-item"><strong>${item.num}.</strong> ${escapeHtml(item.displayTitle)}</span>`)
+          .join("");
+
+        const coverAndTocHtml = `
+          <div class="sb-print-cover">
+            <div class="sb-cover-top">
+              ${emblemSvg}
+              <div>
+                <div class="sb-cover-church">${escapeHtml(CFG.churchName)}</div>
+                <div class="sb-cover-title">${escapeHtml(seasonName)} Songbook — ${escapeHtml(w.full)}${sectionTitleSuffix ? ` (${escapeHtml(sectionTitleSuffix)})` : ""}</div>
+              </div>
+            </div>
+            <div class="sb-cover-meta">${metaPrefix ? `${escapeHtml(metaPrefix)} • ` : ""}${filtered.length} Songs • ${escapeHtml(printedAt)}</div>
+          </div>
+          <div class="sb-toc">${tocHtml}</div>
+        `;
+
+        const coverTocPx = sandbox.measureHtml(coverAndTocHtml);
+        // If a massive 100+ song TOC leaves < 160px on Page 1, start songs cleanly on the next page
+        const tocFillsPage1 = PAGE_PX - coverTocPx - 8 < 160;
+        const PAGE1_PX = tocFillsPage1 ? PAGE_PX : Math.max(180, PAGE_PX - coverTocPx - 8);
+
+        const measured = filtered.map((item) => {
+          const colSongHtml = buildColSong(item, scriptChoice);
+          const singleColPx = sandbox.measureHtml(
+            `<div class="sb-cols-band"><div class="sb-col-pane sb-col-left">${colSongHtml}</div><div class="sb-col-pane sb-col-right sb-col-empty"></div></div>`
+          );
+
+          const splitHtml = buildOptimalTwoColSpread(sandbox, item.cleaned, scriptChoice, "sb-song-lyrics");
+          let twoColHtml = buildTwoColCard(item, splitHtml, "");
+          let twoColPx = sandbox.measureHtml(twoColHtml);
+
+          // Adaptive font-tier fallback ONLY if a marathon song exceeds 1 full page
           if (twoColPx > PAGE_PX) {
-            twoColHtml = buildTwoColCard(item, splitHtml, "sb-ultra-dense");
+            twoColHtml = buildTwoColCard(item, splitHtml, "sb-dense");
             twoColPx = sandbox.measureHtml(twoColHtml);
+            if (twoColPx > PAGE_PX) {
+              twoColHtml = buildTwoColCard(item, splitHtml, "sb-ultra-dense");
+              twoColPx = sandbox.measureHtml(twoColHtml);
+              // Extreme 150+ line song guard: allow graceful multi-page flow instead of clipping
+              if (twoColPx > PAGE_PX) {
+                twoColHtml = buildTwoColCard(item, splitHtml, "sb-ultra-dense sb-allow-split");
+              }
+            }
+          }
+          return { item, num: item.num, colSongHtml, singleColPx, twoColHtml, twoColPx };
+        });
+
+        // Baseline page count (compact 2-col spread packing for >43% songs) so we GUARANTEE zero page increase!
+        const computeBaselinePageCount = () => {
+          const blocks = [];
+          const shorts = [];
+          for (const m of measured) {
+            if (m.singleColPx <= PAGE_PX * 0.43) shorts.push(m);
+            else blocks.push({ heightPx: m.twoColPx, orderNum: m.num });
+          }
+          shorts.sort((a, b) => b.singleColPx - a.singleColPx || a.num - b.num);
+          for (let i = 0; i < shorts.length; i += 2) {
+            const pair = shorts.slice(i, i + 2);
+            if (pair.length === 1) {
+              const s = pair[0];
+              blocks.push({ heightPx: s.twoColPx < s.singleColPx * 0.78 ? s.twoColPx : s.singleColPx, orderNum: s.num });
+            } else {
+              blocks.push({ heightPx: Math.max(pair[0].singleColPx, pair[1].singleColPx), orderNum: Math.min(pair[0].num, pair[1].num) });
+            }
+          }
+          blocks.sort((a, b) => b.heightPx - a.heightPx || a.orderNum - b.orderNum);
+          const pgs = [{ usedPx: 0, budgetPx: PAGE1_PX, count: 0 }];
+          for (const b of blocks) {
+            let bestPg = null;
+            let bestSlack = Infinity;
+            for (const pg of pgs) {
+              const needed = b.heightPx + (pg.count > 0 ? SPREAD_GAP_PX : 0);
+              const slack = pg.budgetPx - (pg.usedPx + needed);
+              if (slack >= 0 && slack < bestSlack) {
+                bestSlack = slack;
+                bestPg = pg;
+              }
+            }
+            if (bestPg) {
+              bestPg.usedPx += b.heightPx + (bestPg.count > 0 ? SPREAD_GAP_PX : 0);
+              bestPg.count++;
+            } else {
+              pgs.push({ usedPx: b.heightPx, budgetPx: PAGE_PX, count: 1 });
+            }
+          }
+          return pgs.filter((p) => p.count > 0).length;
+        };
+
+        // Single-Column-Preferred Hybrid Packer:
+        // Each page holds optional full-width 2-col spreads PLUS independent Left & Right single-column song stacks!
+        const packHybrid = (forceTwoColSet) => {
+          const spreads = [];
+          const oneCols = [];
+          for (const m of measured) {
+            if (m.singleColPx > PAGE_PX || forceTwoColSet.has(m.num)) spreads.push(m);
+            else oneCols.push(m);
+          }
+          spreads.sort((a, b) => b.twoColPx - a.twoColPx || a.num - b.num);
+          oneCols.sort((a, b) => b.singleColPx - a.singleColPx || a.num - b.num);
+
+          const makePage = (budgetPx) => ({
+            budgetPx,
+            spreads: [],
+            spreadUsedPx: 0,
+            leftCol: [],
+            leftUsedPx: 0,
+            rightCol: [],
+            rightUsedPx: 0
+          });
+          const availColHeight = (pg) => {
+            const usedBySpreads = pg.spreads.length > 0 ? pg.spreadUsedPx + SPREAD_GAP_PX : 0;
+            return Math.max(0, pg.budgetPx - usedBySpreads);
+          };
+          const pgs = [makePage(PAGE1_PX)];
+
+          // 1. Place mandatory 2-col spreads (BFD)
+          for (const sp of spreads) {
+            let bestPg = null;
+            let bestSlack = Infinity;
+            for (const pg of pgs) {
+              const needed = sp.twoColPx + (pg.spreads.length > 0 ? SPREAD_GAP_PX : 0);
+              const slack = pg.budgetPx - (pg.spreadUsedPx + needed);
+              if (slack >= 0 && slack < bestSlack) {
+                bestSlack = slack;
+                bestPg = pg;
+              }
+            }
+            if (bestPg) {
+              bestPg.spreadUsedPx += sp.twoColPx + (bestPg.spreads.length > 0 ? SPREAD_GAP_PX : 0);
+              bestPg.spreads.push(sp);
+            } else {
+              const pg = makePage(PAGE_PX);
+              pg.spreads.push(sp);
+              pg.spreadUsedPx = sp.twoColPx;
+              pgs.push(pg);
+            }
+          }
+
+          // 2. Place all 1-col songs into Left or Right columns of existing pages (BFD across both columns!)
+          for (const oc of oneCols) {
+            let bestTarget = null;
+            for (const pg of pgs) {
+              const colBudget = availColHeight(pg);
+              for (const side of ["left", "right"]) {
+                const used = side === "left" ? pg.leftUsedPx : pg.rightUsedPx;
+                const count = side === "left" ? pg.leftCol.length : pg.rightCol.length;
+                const needed = oc.singleColPx + (count > 0 ? COL_SONG_GAP_PX : 0);
+                const slack = colBudget - (used + needed);
+                if (slack >= 0 && (!bestTarget || slack < bestTarget.slack)) {
+                  bestTarget = { pg, side, slack, needed };
+                }
+              }
+            }
+            if (bestTarget) {
+              if (bestTarget.side === "left") {
+                bestTarget.pg.leftCol.push(oc);
+                bestTarget.pg.leftUsedPx += bestTarget.needed;
+              } else {
+                bestTarget.pg.rightCol.push(oc);
+                bestTarget.pg.rightUsedPx += bestTarget.needed;
+              }
+            } else {
+              const pg = makePage(PAGE_PX);
+              pg.leftCol.push(oc);
+              pg.leftUsedPx = oc.singleColPx;
+              pgs.push(pg);
+            }
+          }
+
+          // Safety net: ensure Section Page 1 is never empty (when TOC left room on Page 1)
+          const isEmpty = (pg) => pg.spreads.length === 0 && pg.leftCol.length === 0 && pg.rightCol.length === 0;
+          if (!tocFillsPage1 && isEmpty(pgs[0]) && pgs.length > 1) {
+            let moved = false;
+            for (let i = pgs.length - 1; i >= 1 && !moved; i--) {
+              if (pgs[i].leftCol.length > 0) {
+                pgs[0].leftCol.push(pgs[i].leftCol.pop());
+                moved = true;
+              } else if (pgs[i].spreads.length > 0) {
+                pgs[0].spreads.push(pgs[i].spreads.pop());
+                moved = true;
+              }
+            }
+          }
+          return pgs.filter((p) => !isEmpty(p));
+        };
+
+        const baselineCount = computeBaselinePageCount();
+        const forceTwoCol = new Set();
+        let packedPages = packHybrid(forceTwoCol);
+
+        // Zero-Page-Increase Guarantee: convert only minimum 1-col songs to 2-col if needed to match baseline page count
+        let safetyCap = measured.length;
+        while (packedPages.length > baselineCount && safetyCap-- > 0) {
+          const remaining = measured.filter((m) => m.singleColPx <= PAGE_PX && !forceTwoCol.has(m.num));
+          if (!remaining.length) break;
+          let chosen = null;
+          let chosenPages = null;
+          for (const m of remaining) {
+            const nextSet = new Set(forceTwoCol);
+            nextSet.add(m.num);
+            const trial = packHybrid(nextSet);
+            if (
+              !chosenPages ||
+              trial.length < chosenPages.length ||
+              (trial.length === chosenPages.length && m.twoColPx < chosen.twoColPx)
+            ) {
+              chosen = m;
+              chosenPages = trial;
+            }
+          }
+          if (!chosen) break;
+          forceTwoCol.add(chosen.num);
+          packedPages = chosenPages;
+        }
+
+        // Per-Page Single-Column Upgrade Pass: upgrade any remaining 2-col spreads on a page to 1-col if they fit with 0 extra pages!
+        for (const pg of packedPages) {
+          if (pg.spreads.length === 2 && pg.leftCol.length === 0 && pg.rightCol.length === 0) {
+            const [a, b] = pg.spreads;
+            if (a.singleColPx <= pg.budgetPx && b.singleColPx <= pg.budgetPx) {
+              pg.spreads = [];
+              pg.leftCol = [a];
+              pg.rightCol = [b];
+              continue;
+            }
+          }
+          if (pg.spreads.length === 1) {
+            const sp = pg.spreads[0];
+            const allOneCols = [...pg.leftCol, ...pg.rightCol];
+            const oneColsTotal = allOneCols.reduce((sum, oc, i) => sum + oc.singleColPx + (i > 0 ? COL_SONG_GAP_PX : 0), 0);
+            if (sp.singleColPx <= pg.budgetPx && oneColsTotal <= pg.budgetPx) {
+              pg.spreads = [];
+              pg.leftCol = [sp];
+              pg.rightCol = allOneCols;
+            }
           }
         }
 
-        // Short songs (<= 43% of page height in 1 column) can pair side-by-side cleanly!
-        if (singleColPx <= PAGE_PX * 0.43) {
-          shortSongs.push({ item, oneColHtml, singleColPx, twoColHtml, twoColPx });
-        } else {
-          longBlocks.push({ heightPx: twoColPx, orderNum: item.num, html: twoColHtml });
-        }
-      }
-
-      // Pair short songs of similar rendered pixel height side-by-side (zero wasted column gap)
-      shortSongs.sort((a, b) => b.singleColPx - a.singleColPx || a.item.num - b.item.num);
-      const pairBlocks = [];
-      for (let i = 0; i < shortSongs.length; i += 2) {
-        const pair = shortSongs.slice(i, i + 2);
-        if (pair.length === 1) {
-          const solo = pair[0];
-          if (solo.twoColPx < solo.singleColPx * 0.78) {
-            pairBlocks.push({ heightPx: solo.twoColPx, orderNum: solo.item.num, html: solo.twoColHtml });
-          } else {
-            const html = `<div class="sb-grid-row sb-grid-row-single">${solo.oneColHtml}</div>`;
-            pairBlocks.push({ heightPx: sandbox.measureHtml(html), orderNum: solo.item.num, html });
+        // Natural ascending song order within each page & column
+        const rowHtmlParts = packedPages.map((pg, idx) => {
+          pg.spreads.sort((a, b) => a.num - b.num);
+          pg.leftCol.sort((a, b) => a.num - b.num);
+          pg.rightCol.sort((a, b) => a.num - b.num);
+          if (pg.leftCol.length && pg.rightCol.length && pg.rightCol[0].num < pg.leftCol[0].num) {
+            const tmp = pg.leftCol;
+            pg.leftCol = pg.rightCol;
+            pg.rightCol = tmp;
           }
-          continue;
-        }
-        // Order left/right ascending by song number for natural reading
-        pair.sort((a, b) => a.item.num - b.item.num);
-        const rowHtml = `<div class="sb-grid-row">${pair[0].oneColHtml}${pair[1].oneColHtml}</div>`;
-        pairBlocks.push({
-          heightPx: sandbox.measureHtml(rowHtml),
-          orderNum: pair[0].item.num,
-          html: rowHtml
+          const spreadsHtml = pg.spreads.map((s) => s.twoColHtml).join("");
+          const colsHtml =
+            pg.leftCol.length || pg.rightCol.length
+              ? `
+                <div class="sb-cols-band">
+                  <div class="sb-col-pane sb-col-left">${pg.leftCol.map((s) => s.colSongHtml).join("")}</div>
+                  <div class="sb-col-pane sb-col-right ${pg.rightCol.length ? "" : "sb-col-empty"}">${pg.rightCol.map((s) => s.colSongHtml).join("")}</div>
+                </div>
+              `
+              : "";
+          const innerHtml = `${spreadsHtml}${colsHtml}`;
+          // Auto-upscale font (10.2pt -> 10.8pt) on pages with breathing room, strictly guaranteeing ZERO page increase!
+          const hasDense = innerHtml.includes("sb-dense") || innerHtml.includes("sb-ultra-dense");
+          const canUpscale =
+            !hasDense &&
+            sandbox.measureHtml(`<div class="sb-packed-page sb-page-large">${innerHtml}</div>`) <= pg.budgetPx;
+          const needsBreak = idx > 0 || tocFillsPage1;
+          return `<div class="sb-packed-page ${needsBreak ? "pb-page-break" : ""} ${canUpscale ? "sb-page-large" : ""}">${innerHtml}</div>`;
+        });
+
+        return `
+          <section class="sb-booklet-section ${startNewPage ? "pb-page-break" : ""}">
+            ${coverAndTocHtml}
+            <div class="sb-grid-booklet">${rowHtmlParts.join("")}</div>
+          </section>
+        `;
+      };
+
+      let sectionsHtml = "";
+      if (langChoice === "both-sep") {
+        // Section 1: Malayalam | Section 2: English / Manglish (starts on a clean new page!)
+        const mlSection = buildSectionHtml({
+          scriptChoice: "ml",
+          sectionTitleSuffix: "മലയാളം",
+          metaPrefix: "Section 1 • Malayalam",
+          startNewPage: false
+        });
+        const enSection = buildSectionHtml({
+          scriptChoice: "en",
+          sectionTitleSuffix: "English / Manglish",
+          metaPrefix: mlSection ? "Section 2 • English / Manglish" : "English / Manglish",
+          startNewPage: Boolean(mlSection)
+        });
+        sectionsHtml = `${mlSection}${enSection}`;
+      } else {
+        sectionsHtml = buildSectionHtml({
+          scriptChoice: langChoice,
+          sectionTitleSuffix: "",
+          metaPrefix: langLabel,
+          startNewPage: false
         });
       }
 
-      // BEST-FIT DECREASING (BFD) EXACT-PIXEL PAGE BIN PACKING:
-      // Packs 2-3 songs per page wherever physically possible, with ZERO mid-song splits & GUARANTEED Page 1 songs!
-      const allBlocks = [...longBlocks, ...pairBlocks].sort((a, b) => b.heightPx - a.heightPx || a.orderNum - b.orderNum);
-      const pages = [{ usedPx: 0, budgetPx: PAGE1_PX, blocks: [] }];
-
-      for (const blk of allBlocks) {
-        let bestPage = null;
-        let bestSlack = Infinity;
-        for (const pg of pages) {
-          const needed = blk.heightPx + (pg.blocks.length > 0 ? ROW_GAP_PX : 0);
-          const slack = pg.budgetPx - (pg.usedPx + needed);
-          if (slack >= 0 && slack < bestSlack) {
-            bestSlack = slack;
-            bestPage = pg;
-          }
-        }
-        if (bestPage) {
-          const needed = blk.heightPx + (bestPage.blocks.length > 0 ? ROW_GAP_PX : 0);
-          bestPage.blocks.push(blk);
-          bestPage.usedPx += needed;
-        } else {
-          pages.push({ usedPx: blk.heightPx, budgetPx: PAGE_PX, blocks: [blk] });
-        }
+      if (!sectionsHtml) {
+        return showToast(`No songs found with ${langLabel} lyrics`);
       }
-
-      // Safety net: if EVERY block exceeded Page 1's post-Cover+TOC height, move the shortest block onto Page 1
-      if (pages[0].blocks.length === 0 && pages.length > 1) {
-        let bestPgIdx = 1;
-        let bestBlkIdx = 0;
-        let minPx = Infinity;
-        for (let p = 1; p < pages.length; p++) {
-          pages[p].blocks.forEach((b, bi) => {
-            if (b.heightPx < minPx) {
-              minPx = b.heightPx;
-              bestPgIdx = p;
-              bestBlkIdx = bi;
-            }
-          });
-        }
-        const [moved] = pages[bestPgIdx].blocks.splice(bestBlkIdx, 1);
-        if (moved) pages[0].blocks.push(moved);
-      }
-
-      const nonEmptyPages = pages.filter((pg) => pg.blocks.length > 0);
-      // Sort blocks within each page by original #num ascending so songs on the same page read naturally
-      nonEmptyPages.forEach((pg) => pg.blocks.sort((a, b) => a.orderNum - b.orderNum));
-
-      const rowHtmlParts = nonEmptyPages.map((pg, idx) =>
-        `<div class="sb-packed-page ${idx > 0 ? "pb-page-break" : ""}">${pg.blocks.map((b) => b.html).join("")}</div>`
-      );
 
       sheet.innerHTML = `
         <div class="sb-booklet-wrap">
-          ${coverAndTocHtml}
-          <div class="sb-grid-booklet">${rowHtmlParts.join("")}</div>
+          ${sectionsHtml}
           <div class="sb-print-footer">
             <span>St. Mary's Syro Malabar Catholic Church • ${escapeHtml(w.full)}</span>
             <span>Merry Christmas &amp; Joyful Caroling</span>
