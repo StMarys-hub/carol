@@ -3752,8 +3752,34 @@ async function saveNewSong() {
       p_song: { title, lang: "Custom", lyrics, karaoke_audio_url, source_url }
     });
     if (data && data.ok) {
-      // If editing an existing Supabase song, remove the old version cleanly
-      if (editId && !editId.startsWith("builtin-") && !editId.startsWith("local-")) {
+      // Cleanly retire the old version so renaming never duplicates the song
+      if (editId && editId.startsWith("builtin-")) {
+        let hiddenIds = [];
+        try { hiddenIds = JSON.parse(localStorage.getItem(keyHiddenBuiltins(activeWardId)) || "[]"); } catch (e) {}
+        if (!hiddenIds.includes(editId)) {
+          hiddenIds.push(editId);
+          localStorage.setItem(keyHiddenBuiltins(activeWardId), JSON.stringify(hiddenIds));
+        }
+        const dbHidden = getDbHiddenBuiltinIds();
+        if (!dbHidden.has(editId)) {
+          await sbClient.rpc("admin_save_song", {
+            p_ward_id: activeWardId,
+            p_admin_code: adminSession.code,
+            p_song: {
+              title: editId,
+              lang: HIDDEN_BUILTIN_LANG,
+              lyrics: `Renamed built-in song: ${editId} -> ${title}`,
+              karaoke_audio_url: "",
+              source_url: ""
+            }
+          });
+        }
+      } else if (editId && editId.startsWith("local-")) {
+        try {
+          const localSongs = JSON.parse(localStorage.getItem(keyLocalSongs(activeWardId)) || "[]").filter((s) => s.id !== editId);
+          localStorage.setItem(keyLocalSongs(activeWardId), JSON.stringify(localSongs));
+        } catch (e) {}
+      } else if (editId) {
         await sbClient.rpc("admin_delete_song", {
           p_ward_id: activeWardId,
           p_admin_code: adminSession.code,
