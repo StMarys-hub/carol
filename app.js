@@ -2778,8 +2778,67 @@ async function submitNewHouse() {
 
 // ---------- Songbook Integration ----------
 
+const HIDDEN_BUILTIN_LANG = "__HIDDEN_BUILTIN__";
+
 function keyHiddenBuiltins(wardId) {
   return `carol_hidden_songs_${wardId}`;
+}
+
+function getDbHiddenBuiltinIds() {
+  const raw = (wardPayload && wardPayload.ward_songs) || [];
+  return new Set(
+    raw
+      .filter((s) => s && s.lang === HIDDEN_BUILTIN_LANG)
+      .map((s) => String(s.title || "").trim())
+      .filter(Boolean)
+  );
+}
+
+let syncingHiddenBuiltins = false;
+async function syncLocalHiddenBuiltinsToCloud() {
+  if (syncingHiddenBuiltins) return;
+  if (!(adminSession.unlocked && adminSession.wardId === activeWardId && sbClient)) return;
+  let localHidden = [];
+  try {
+    localHidden = JSON.parse(localStorage.getItem(keyHiddenBuiltins(activeWardId)) || "[]");
+  } catch (e) {}
+  if (!Array.isArray(localHidden) || !localHidden.length) return;
+
+  const dbHidden = getDbHiddenBuiltinIds();
+  const missing = localHidden.filter((id) => String(id).startsWith("builtin-") && !dbHidden.has(id));
+  if (!missing.length) return;
+
+  syncingHiddenBuiltins = true;
+  try {
+    let syncedCount = 0;
+    for (const id of missing) {
+      const { data } = await sbClient.rpc("admin_save_song", {
+        p_ward_id: activeWardId,
+        p_admin_code: adminSession.code,
+        p_song: {
+          title: id,
+          lang: HIDDEN_BUILTIN_LANG,
+          lyrics: `Hidden built-in song: ${id}`,
+          karaoke_audio_url: "",
+          source_url: ""
+        }
+      });
+      if (data && data.ok) syncedCount++;
+    }
+    if (syncedCount > 0) {
+      await syncActiveWardOnline(true);
+      if (realtimeChannel) {
+        realtimeChannel.send({ type: "broadcast", event: "songs_updated", payload: { ward_id: activeWardId } });
+      }
+      renderCurrentSongbook();
+      renderAdminWardSongs();
+      showToast(`Synced ${syncedCount} deleted song${syncedCount > 1 ? "s" : ""} to all ward devices!`);
+    }
+  } catch (e) {
+    console.warn("Hidden builtin sync failed:", e);
+  } finally {
+    syncingHiddenBuiltins = false;
+  }
 }
 
 function keySessionSongs(wardId) {
@@ -2806,7 +2865,9 @@ function saveSessionSong(songObj) {
 }
 
 function getCombinedSongs() {
-  const dbSongs = (wardPayload && wardPayload.ward_songs) || [];
+  const rawDbSongs = (wardPayload && wardPayload.ward_songs) || [];
+  const dbHiddenIds = getDbHiddenBuiltinIds();
+  const dbSongs = rawDbSongs.filter((s) => s && s.lang !== HIDDEN_BUILTIN_LANG);
   const sessionSongs = getSessionSongs();
   let localSongs = [];
   let hiddenIds = [];
@@ -2825,6 +2886,7 @@ function getCombinedSongs() {
   const builtins = [...CFG.DEFAULT_SONGS, ...wardBuiltins].filter(
     (s) =>
       !hiddenIds.includes(s.id) &&
+      !dbHiddenIds.has(s.id) &&
       !dbTitles.has((s.title || "").trim().toLowerCase()) &&
       !sessionTitles.has((s.title || "").trim().toLowerCase()) &&
       !sessionReplaces.has(s.id)
@@ -2844,6 +2906,7 @@ function openSongbookModal() {
   acquireWakeLockIfEnabled();
   renderCurrentSongbook();
   loadPendingSongs();
+  syncLocalHiddenBuiltinsToCloud();
   document.getElementById("songbook-modal").classList.add("open");
 }
 
@@ -3772,15 +3835,43 @@ async function deleteCurrentSong() {
     try { hiddenIds = JSON.parse(localStorage.getItem(keyHiddenBuiltins(activeWardId)) || "[]"); } catch (e) {}
     if (!hiddenIds.includes(cur.id)) hiddenIds.push(cur.id);
     localStorage.setItem(keyHiddenBuiltins(activeWardId), JSON.stringify(hiddenIds));
+
+    if (adminSession.unlocked && adminSession.wardId === activeWardId && sbClient) {
+      const dbHidden = getDbHiddenBuiltinIds();
+      if (!dbHidden.has(cur.id)) {
+        const { data } = await sbClient.rpc("admin_save_song", {
+          p_ward_id: activeWardId,
+          p_admin_code: adminSession.code,
+          p_song: {
+            title: cur.id,
+            lang: HIDDEN_BUILTIN_LANG,
+            lyrics: `Hidden built-in song: ${cur.title || cur.id}`,
+            karaoke_audio_url: "",
+            source_url: ""
+          }
+        });
+        if (!(data && data.ok)) {
+          showToast(`Deleted locally, but backend sync failed: ${(data && data.error) || "Error"}`);
+        } else {
+          await syncActiveWardOnline(true);
+          if (realtimeChannel) {
+            realtimeChannel.send({ type: "broadcast", event: "songs_updated", payload: { ward_id: activeWardId } });
+          }
+        }
+      }
+    }
   } else if (cur.localOnly) {
     const localSongs = JSON.parse(localStorage.getItem(keyLocalSongs(activeWardId)) || "[]").filter((s) => s.id !== cur.id);
     localStorage.setItem(keyLocalSongs(activeWardId), JSON.stringify(localSongs));
   } else if (adminSession.unlocked && adminSession.wardId === activeWardId && sbClient) {
-    await sbClient.rpc("admin_delete_song", {
+    const { data } = await sbClient.rpc("admin_delete_song", {
       p_ward_id: activeWardId,
       p_admin_code: adminSession.code,
       p_song_id: cur.id
     });
+    if (!(data && data.ok)) {
+      return showToast(`Delete failed: ${(data && data.error) || "Error"}`);
+    }
     await syncActiveWardOnline(true);
     if (realtimeChannel) {
       realtimeChannel.send({ type: "broadcast", event: "songs_updated", payload: { ward_id: activeWardId } });
@@ -3789,13 +3880,17 @@ async function deleteCurrentSong() {
   window.CarolSongbook.setActiveIdx(0);
   renderCurrentSongbook();
   renderAdminWardSongs();
-  showToast(`Deleted "${cur.title}"`);
+  showToast(
+    adminSession.unlocked && adminSession.wardId === activeWardId && sbClient
+      ? `Deleted "${cur.title}" & synced to all ward devices!`
+      : `Deleted "${cur.title}"`
+  );
 }
 
 function renderAdminWardSongs() {
   const el = document.getElementById("admin-ward-songs-list");
   if (!el) return;
-  const dbSongs = (wardPayload && wardPayload.ward_songs) || [];
+  const dbSongs = ((wardPayload && wardPayload.ward_songs) || []).filter((s) => s && s.lang !== HIDDEN_BUILTIN_LANG);
   if (!dbSongs.length) {
     el.innerHTML = `<p class="helper-text">No custom shared songs added for this ward yet.</p>`;
     return;
