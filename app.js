@@ -2864,6 +2864,17 @@ function saveSessionSong(songObj) {
   } catch (e) {}
 }
 
+function normalizeLyricsFingerprint(raw) {
+  const cleaned =
+    window.CarolSongbook && window.CarolSongbook.cleanLyrics
+      ? window.CarolSongbook.cleanLyrics(raw || "")
+      : String(raw || "");
+  return cleaned
+    .toLowerCase()
+    .replace(/[\s.,!?;:'"()\-–—_…]+/g, "")
+    .slice(0, 80);
+}
+
 function getCombinedSongs() {
   const rawDbSongs = (wardPayload && wardPayload.ward_songs) || [];
   const dbHiddenIds = getDbHiddenBuiltinIds();
@@ -2878,19 +2889,25 @@ function getCombinedSongs() {
 
   // Drop session songs that have already been approved into dbSongs
   const dbTitles = new Set(dbSongs.map((s) => (s.title || "").trim().toLowerCase()));
+  const dbLyricsKeys = new Set(
+    dbSongs.map((s) => normalizeLyricsFingerprint(s.lyrics)).filter((k) => k.length >= 20)
+  );
   const activeSession = sessionSongs.filter((s) => !dbTitles.has((s.title || "").trim().toLowerCase()) || s.sessionEdited);
   const sessionTitles = new Set(activeSession.map((s) => (s.title || "").trim().toLowerCase()));
   const sessionReplaces = new Set(activeSession.map((s) => s.replacesId).filter(Boolean));
 
   const wardBuiltins = (CFG.WARD_DEFAULT_SONGS && CFG.WARD_DEFAULT_SONGS[activeWardId]) || [];
-  const builtins = [...CFG.DEFAULT_SONGS, ...wardBuiltins].filter(
-    (s) =>
+  const builtins = [...CFG.DEFAULT_SONGS, ...wardBuiltins].filter((s) => {
+    const lKey = normalizeLyricsFingerprint(s.lyrics);
+    return (
       !hiddenIds.includes(s.id) &&
       !dbHiddenIds.has(s.id) &&
       !dbTitles.has((s.title || "").trim().toLowerCase()) &&
+      !(lKey.length >= 20 && dbLyricsKeys.has(lKey)) &&
       !sessionTitles.has((s.title || "").trim().toLowerCase()) &&
       !sessionReplaces.has(s.id)
-  );
+    );
+  });
   const filteredDb = dbSongs.filter(
     (s) => !sessionTitles.has((s.title || "").trim().toLowerCase()) && !sessionReplaces.has(s.id)
   );
