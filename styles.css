@@ -2453,6 +2453,85 @@ textarea {
   font-size: 9.4pt;
   line-height: 1.42;
 }
+/* Optional 12pt Comfortable Print Mode (exact-DOM measured in sandbox + print!) */
+.sb-print-mode.sb-size-12 .sb-song-lyrics {
+  font-size: 12pt;
+  line-height: 1.54;
+}
+.sb-print-mode.sb-size-12 .sb-song-title {
+  font-size: 12.6pt;
+}
+.sb-print-mode.sb-size-12 .sb-num-badge {
+  min-width: 24px;
+  height: 24px;
+  font-size: 9.5pt;
+}
+.sb-print-mode.sb-size-12 .sb-toc {
+  font-size: 8pt;
+}
+.sb-print-mode.sb-size-12 .sb-song-block.sb-dense .sb-song-lyrics,
+.sb-print-mode.sb-size-12 .sb-long-song-card.sb-dense .sb-song-lyrics {
+  font-size: 11.2pt;
+  line-height: 1.48;
+}
+.sb-print-mode.sb-size-12 .sb-song-block.sb-ultra-dense .sb-song-lyrics,
+.sb-print-mode.sb-size-12 .sb-long-song-card.sb-ultra-dense .sb-song-lyrics {
+  font-size: 10.5pt;
+  line-height: 1.44;
+}
+.sb-print-mode.sb-size-12 .sb-single-lyrics {
+  font-size: 12pt;
+  line-height: 1.6;
+}
+.sb-print-mode.sb-size-12 .sb-single-wrap.sb-single-compact .sb-single-lyrics {
+  font-size: 11.2pt;
+  line-height: 1.52;
+}
+.sb-print-mode.sb-size-12 .sb-single-wrap.sb-single-ultra .sb-single-lyrics {
+  font-size: 10.5pt;
+  line-height: 1.44;
+}
+/* Optional 14pt Large Print Mode (Senior / Dim-Light Friendly — exact-DOM measured!) */
+.sb-print-mode.sb-size-large .sb-song-lyrics {
+  font-size: 14pt;
+  line-height: 1.56;
+}
+.sb-print-mode.sb-size-large .sb-song-title {
+  font-size: 14.8pt;
+}
+.sb-print-mode.sb-size-large .sb-num-badge {
+  min-width: 26px;
+  height: 26px;
+  font-size: 10.5pt;
+}
+.sb-print-mode.sb-size-large .sb-toc {
+  font-size: 8.6pt;
+}
+.sb-print-mode.sb-size-large .sb-song-block.sb-dense .sb-song-lyrics,
+.sb-print-mode.sb-size-large .sb-long-song-card.sb-dense .sb-song-lyrics {
+  font-size: 13pt;
+  line-height: 1.5;
+}
+.sb-print-mode.sb-size-large .sb-song-block.sb-ultra-dense .sb-song-lyrics,
+.sb-print-mode.sb-size-large .sb-long-song-card.sb-ultra-dense .sb-song-lyrics {
+  font-size: 12pt;
+  line-height: 1.44;
+}
+.sb-print-mode.sb-size-large .sb-single-title {
+  font-size: 16pt;
+}
+.sb-print-mode.sb-size-large .sb-single-lyrics {
+  font-size: 14pt;
+  line-height: 1.62;
+}
+.sb-print-mode.sb-size-large .sb-single-wrap.sb-single-compact .sb-single-lyrics {
+  font-size: 13pt;
+  line-height: 1.52;
+}
+.sb-print-mode.sb-size-large .sb-single-wrap.sb-single-ultra .sb-single-lyrics {
+  font-size: 12pt;
+  line-height: 1.45;
+}
 .sb-script-section + .sb-script-section {
   margin-top: 6px;
   padding-top: 5px;

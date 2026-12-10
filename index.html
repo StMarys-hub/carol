@@ -25,7 +25,7 @@
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=65" />
+  <link rel="stylesheet" href="./styles.css?v=66" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -961,12 +961,20 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
       <p class="helper-text" style="margin-bottom: 10px; font-size: 0.85rem;">
         Clean, ink-saving church hymnal print format with Malayalam-safe line spacing and numbered songs.
       </p>
-      <div class="form-group" style="margin-bottom: 12px;">
+      <div class="form-group" style="margin-bottom: 10px;">
         <label for="sb-print-lang">Lyrics Language / Script</label>
         <select id="sb-print-lang">
           <option value="both-sep">🌐 Both (Separated: Malayalam &amp; English)</option>
           <option value="ml">മലയാളം Only (Malayalam)</option>
           <option value="en">ABC English / Manglish Only</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom: 12px;">
+        <label for="sb-print-size">Print Font Size</label>
+        <select id="sb-print-size">
+          <option value="standard" selected>📖 Standard Hymnal (Auto / Compact — Default)</option>
+          <option value="12pt">🔎 12pt Print (Comfortable Reading)</option>
+          <option value="large">👓 Large Print (14pt — Senior / Dim-Light)</option>
         </select>
       </div>
       <div style="display: flex; flex-direction: column; gap: 9px;">
@@ -981,9 +989,9 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./supabase-config.js?v=65" charset="UTF-8"></script>
-  <script src="./optimizer.js?v=65" charset="UTF-8"></script>
-  <script src="./songbook.js?v=65" charset="UTF-8"></script>
-  <script src="./app.js?v=65" charset="UTF-8"></script>
+  <script src="./supabase-config.js?v=66" charset="UTF-8"></script>
+  <script src="./optimizer.js?v=66" charset="UTF-8"></script>
+  <script src="./songbook.js?v=66" charset="UTF-8"></script>
+  <script src="./app.js?v=66" charset="UTF-8"></script>
 </body>
 </html>

@@ -2427,7 +2427,7 @@ function printDayBackup(mode = "schedule") {
 
   const sheet = document.getElementById("print-backup-sheet");
   if (!sheet) return window.print();
-  sheet.classList.remove("sb-print-mode");
+  sheet.classList.remove("sb-print-mode", "sb-size-12", "sb-size-large");
   document.documentElement.classList.remove("printing-songbook");
 
   const w = CFG.WARDS[activeWardId];
@@ -3197,9 +3197,9 @@ function getPrintableSongTitle(song, cleanedLyrics, langChoice) {
   return rawTitle;
 }
 
-function createPrintMeasureSandbox() {
+function createPrintMeasureSandbox(extraClass = "") {
   const host = document.createElement("div");
-  host.className = "sb-measure-sandbox sb-print-mode";
+  host.className = `sb-measure-sandbox sb-print-mode${extraClass ? ` ${extraClass}` : ""}`;
   host.setAttribute("aria-hidden", "true");
   document.body.appendChild(host);
 
@@ -3299,6 +3299,10 @@ function printSongbook(mode = "all") {
       ? "English / Manglish"
       : "Malayalam & English";
 
+  const sizeChoice = document.getElementById("sb-print-size")?.value || "standard";
+  const sizeClass = sizeChoice === "12pt" ? "sb-size-12" : sizeChoice === "large" ? "sb-size-large" : "";
+  const sizeLabel = sizeChoice === "12pt" ? "12pt Print" : sizeChoice === "large" ? "Large Print (14pt)" : "";
+
   const clean = (txt) => (window.CarolSongbook && window.CarolSongbook.cleanLyrics ? window.CarolSongbook.cleanLyrics(txt) : String(txt || "").replace(/\[\s*[FMA]\s*\]\s*/gi, "").trim());
   const w = CFG.WARDS[activeWardId];
   const seasonName = (wardPayload && wardPayload.active_season && wardPayload.active_season.name) || "Christmas Carol";
@@ -3313,7 +3317,7 @@ function printSongbook(mode = "all") {
     </svg>
   `;
 
-  const sandbox = createPrintMeasureSandbox();
+  const sandbox = createPrintMeasureSandbox(sizeClass);
   try {
     const PAGE_PX = sandbox.pageHeightPx;
 
@@ -3335,7 +3339,7 @@ function printSongbook(mode = "all") {
                 <div class="sb-cover-title">${escapeHtml(seasonName)} Songbook — ${escapeHtml(w.full)}</div>
               </div>
             </div>
-            <div class="sb-cover-meta">1-Page 2-Col Sheet • #${songNum} • ${escapeHtml(langLabel)}</div>
+            <div class="sb-cover-meta">1-Page 2-Col Sheet • #${songNum} • ${escapeHtml(langLabel)}${sizeLabel ? ` • ${escapeHtml(sizeLabel)}` : ""}</div>
           </div>
           <div class="sb-single-card">
             <div class="sb-single-head">
@@ -3417,7 +3421,7 @@ function printSongbook(mode = "all") {
                 <div class="sb-cover-title">${escapeHtml(seasonName)} Songbook — ${escapeHtml(w.full)}${sectionTitleSuffix ? ` (${escapeHtml(sectionTitleSuffix)})` : ""}</div>
               </div>
             </div>
-            <div class="sb-cover-meta">${metaPrefix ? `${escapeHtml(metaPrefix)} • ` : ""}${filtered.length} Songs • ${escapeHtml(printedAt)}</div>
+            <div class="sb-cover-meta">${metaPrefix ? `${escapeHtml(metaPrefix)} • ` : ""}${sizeLabel ? `${escapeHtml(sizeLabel)} • ` : ""}${filtered.length} Songs • ${escapeHtml(printedAt)}</div>
           </div>
           <div class="sb-toc">${tocHtml}</div>
         `;
@@ -3665,9 +3669,10 @@ function printSongbook(mode = "all") {
               `
               : "";
           const innerHtml = `${spreadsHtml}${colsHtml}`;
-          // Auto-upscale font (10.2pt -> 10.8pt) on pages with breathing room, strictly guaranteeing ZERO page increase!
+          // Auto-upscale font (10.2pt -> 10.8pt) ONLY in default Standard mode on pages with breathing room
           const hasDense = innerHtml.includes("sb-dense") || innerHtml.includes("sb-ultra-dense");
           const canUpscale =
+            sizeChoice === "standard" &&
             !hasDense &&
             sandbox.measureHtml(`<div class="sb-packed-page sb-page-large">${innerHtml}</div>`) <= pg.budgetPx;
           const needsBreak = idx > 0 || tocFillsPage1;
@@ -3725,12 +3730,15 @@ function printSongbook(mode = "all") {
     sandbox.destroy();
   }
 
+  sheet.classList.remove("sb-size-12", "sb-size-large");
   sheet.classList.add("sb-print-mode");
+  if (sizeClass) sheet.classList.add(sizeClass);
   document.documentElement.classList.add("printing-songbook");
   window.addEventListener(
     "afterprint",
     () => {
       document.documentElement.classList.remove("printing-songbook");
+      sheet.classList.remove("sb-size-12", "sb-size-large");
     },
     { once: true }
   );
