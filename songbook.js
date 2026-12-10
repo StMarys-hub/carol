@@ -299,6 +299,10 @@ window.CarolSongbook = (function () {
       .split(/\r?\n/)
       .map((line) => {
         let cleaned = line.replace(/[ \t]+$/g, "").replace(/^[ \t]+(?=\S)/g, "");
+        // Heal stray spaces / NBSP / zero-width spaces before Malayalam combining vowel/virama/anusvara marks (prevents dotted-circle ◌)
+        cleaned = cleaned
+          .replace(/([\u0D05-\u0D3A\u0D3E-\u0D4D])[ \t\u00A0\u200B\uFEFF]+([\u0D02\u0D03\u0D3E-\u0D4D\u0D57])/g, "$1$2")
+          .normalize("NFC");
         // Remove unbracketed singer cues: start-of-line "F :", "M :", "A :" or inline Malayalam-glued "ഹല്ലേലുയാF :"
         cleaned = cleaned
           .replace(/^[FMA][ \t]*:[ \t]*/i, "")
