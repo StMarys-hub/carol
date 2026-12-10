@@ -1143,16 +1143,73 @@ body.light-theme .map-zoom-btn.add-btn {
 }
 .drive-connector.walk-leg { border-left-color: var(--accent-purple); }
 .drive-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
   background: var(--bg-surface-elevated);
   border: 1.5px solid var(--border-strong);
   color: var(--text-primary);
-  padding: 4px 10px;
+  padding: 0;
   border-radius: 99px;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 700;
   cursor: pointer;
   font-family: inherit;
+  overflow: hidden;
+  line-height: 1.2;
 }
+.drive-seg-road {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+}
+.drive-seg-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 9px 4px 8px;
+  background: rgba(245, 197, 66, 0.16);
+  color: var(--accent-gold);
+  border-left: 1px solid rgba(245, 197, 66, 0.38);
+  font-weight: 800;
+  white-space: nowrap;
+}
+html.light-theme .drive-seg-group {
+  background: rgba(180, 83, 9, 0.12);
+  color: #B45309;
+  border-left-color: rgba(180, 83, 9, 0.28);
+}
+.visit-dur-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--accent-mint);
+  border: 1px solid rgba(16, 185, 129, 0.34);
+  white-space: nowrap;
+}
+html.light-theme .visit-dur-pill {
+  background: rgba(6, 95, 70, 0.1);
+  color: #065F46;
+  border-color: rgba(6, 95, 70, 0.25);
+}
+.metric-chip-house {
+  margin-left: 4px;
+  color: var(--accent-mint);
+  font-weight: 800;
+}
+.metric-chip-group {
+  margin-left: 5px;
+  color: var(--accent-gold);
+  font-weight: 800;
+}
+html.light-theme .metric-chip-house { color: #065F46; }
+html.light-theme .metric-chip-group { color: #B45309; }
 .stop-card {
   background: var(--bg-surface);
   border: 2px solid var(--border-subtle);

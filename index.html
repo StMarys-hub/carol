@@ -25,7 +25,7 @@
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=63" />
+  <link rel="stylesheet" href="./styles.css?v=64" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -615,8 +615,8 @@
                 <input type="number" id="adm-visit-mins" min="1" max="120" value="20" />
               </div>
               <div class="form-group">
-                <label for="adm-coord-phone">Coordinator Phone</label>
-                <input type="tel" id="adm-coord-phone" placeholder="704-555-0123" />
+                <label for="adm-buffer-mins" title="Extra get-down &amp; get-in time for the carol group between houses (0 to disable)">Group Buffer (min)</label>
+                <input type="number" id="adm-buffer-mins" min="0" max="60" value="5" />
               </div>
             </div>
             <div class="form-row">
@@ -625,6 +625,12 @@
                 <input type="text" id="adm-coord-name" placeholder="Ward Coordinator" />
               </div>
               <div class="form-group">
+                <label for="adm-coord-phone">Coordinator Phone</label>
+                <input type="tel" id="adm-coord-phone" placeholder="704-555-0123" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group" style="flex: 1 1 100%;">
                 <label for="adm-banner">Pinned Banner Message</label>
                 <input type="text" id="adm-banner" placeholder="Optional announcement banner" />
               </div>
@@ -975,9 +981,9 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./supabase-config.js?v=63" charset="UTF-8"></script>
-  <script src="./optimizer.js?v=63" charset="UTF-8"></script>
-  <script src="./songbook.js?v=63" charset="UTF-8"></script>
-  <script src="./app.js?v=63" charset="UTF-8"></script>
+  <script src="./supabase-config.js?v=64" charset="UTF-8"></script>
+  <script src="./optimizer.js?v=64" charset="UTF-8"></script>
+  <script src="./songbook.js?v=64" charset="UTF-8"></script>
+  <script src="./app.js?v=64" charset="UTF-8"></script>
 </body>
 </html>

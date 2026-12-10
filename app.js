@@ -762,19 +762,41 @@ function formatDriveDuration(totalMins) {
   return rem > 0 ? `${h}h ${rem}m` : `${h}h`;
 }
 
+function isEndStop(s) {
+  return Boolean(s && (s.isLast || s.stop_role === "END"));
+}
+
+function parseBufferMins(val, fallback = 5) {
+  if (val === null || val === undefined || val === "") return fallback;
+  const n = Number(val);
+  return Number.isFinite(n) && n >= 0 ? Math.min(60, Math.round(n)) : fallback;
+}
+
+function getDayBufferMins(dayObj) {
+  if (dayObj && dayObj.drive_buffer_mins !== null && dayObj.drive_buffer_mins !== undefined) {
+    return parseBufferMins(dayObj.drive_buffer_mins, 5);
+  }
+  const settings = (wardPayload && wardPayload.ward_settings) || {};
+  return parseBufferMins(settings.drive_buffer_mins, 5);
+}
+
 function calculateSchedule(dayObj, houses) {
   const defaultVisit = (dayObj && dayObj.avg_visit_mins) || 20;
+  const bufferMins = getDayBufferMins(dayObj);
   let cursor = timeStrToMinutes(dayObj ? dayObj.start_time : "14:00");
   let totalTravelMins = 0;
+  let totalBufferMins = 0;
   let totalCarolMins = 0;
   let totalMiles = 0;
 
   const computed = houses.map((h, index) => {
     const driveFromPrev = index === 0 ? 0 : Number(h.drive_mins) || 0;
+    const bufferFromPrev = index === 0 ? 0 : bufferMins;
     if (index > 0) {
-      cursor += driveFromPrev;
+      cursor += driveFromPrev + bufferFromPrev;
       totalTravelMins += driveFromPrev;
-      const miMatch = String(h.distance_label || "").match(/(\d+(?:\.\d+)?)\s*mi/i);
+      totalBufferMins += bufferFromPrev;
+      const miMatch = String(h.distance_label || "").match(/(\d+(?:\.\d+)?)\s*mi\b/i);
       if (miMatch) {
         totalMiles += parseFloat(miMatch[1]);
       } else {
@@ -800,6 +822,7 @@ function calculateSchedule(dayObj, houses) {
       index,
       isLast: index === houses.length - 1,
       driveFromPrev,
+      bufferFromPrev,
       arrivalFormatted: minutesToTimeStr(arrivalMins),
       departureFormatted: minutesToTimeStr(departureMins),
       duration,
@@ -807,7 +830,7 @@ function calculateSchedule(dayObj, houses) {
     };
   });
 
-  return { computed, totalTravelMins, totalCarolMins, totalMiles };
+  return { computed, totalTravelMins, totalBufferMins, bufferMins, totalCarolMins, totalMiles };
 }
 
 function getNavUrl(address, lat, lng) {
@@ -904,7 +927,7 @@ function selectMapPin(stopId) {
     <div class="map-pin-top">
       <div style="min-width:0;flex:1;">
         <div style="font-weight:900;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">#${stop.index + 1} ${escapeHtml(stop.family_name)}</div>
-        <div style="font-size:0.74rem;color:var(--text-muted);">${stop.arrivalFormatted} – ${stop.departureFormatted} • ${escapeHtml(stop.distance_label || "Start")}</div>
+        <div style="font-size:0.74rem;color:var(--text-muted);">${isEndStop(stop) ? `Arrive ${stop.arrivalFormatted}` : `${stop.arrivalFormatted} – ${stop.departureFormatted}`} • ${escapeHtml(stop.distance_label || "Start")}</div>
       </div>
       <div style="display:flex;gap:5px;flex-shrink:0;">
         <a class="mini-btn mint" href="${navUrl}" target="_blank" rel="noopener" style="text-decoration:none;">🧭 Go</a>
@@ -1560,7 +1583,7 @@ function renderOfflineRouteSvg(computed, nextIndex, printOpts = null) {
 
     // Extract clean driving miles for this leg (distance_label first, Haversine*1.28 fallback)
     let legMiles = null;
-    const miMatch = String(stop.distance_label || "").match(/(\d+(?:\.\d+)?)\s*mi/i);
+    const miMatch = String(stop.distance_label || "").match(/(\d+(?:\.\d+)?)\s*mi\b/i);
     if (miMatch) {
       legMiles = parseFloat(miMatch[1]);
     } else if (typeof prevStop.lat === "number" && typeof stop.lat === "number") {
@@ -1947,7 +1970,8 @@ function render() {
 
   const activeDay = days.find((d) => d.id === activeDayId) || days[0] || null;
   const houses = activeDay ? getDayHouses(activeDay.id) : [];
-  const { computed, totalTravelMins, totalCarolMins, totalMiles } = calculateSchedule(activeDay, houses);
+  const { computed, totalTravelMins, totalBufferMins, bufferMins, totalCarolMins, totalMiles } = calculateSchedule(activeDay, houses);
+  const totalTransitionMins = totalTravelMins + totalBufferMins;
 
   const seasonName = wardPayload.active_season ? wardPayload.active_season.name : "Christmas Carol";
   document.getElementById("header-subtitle").textContent = activeDay
@@ -1961,13 +1985,14 @@ function render() {
   const finalStop = computed[computed.length - 1] || null;
 
   const totalExpectedMins = finalStop
-    ? (computed.length > 1 ? totalTravelMins + totalCarolMins - (finalStop.duration || 0) : totalCarolMins)
+    ? (computed.length > 1 ? totalTransitionMins + totalCarolMins - (finalStop.duration || 0) : totalCarolMins)
     : 0;
-  document.getElementById("metric-progress").textContent = `${completedStops.length} / ${computed.length}`;
+  const defaultVisitMinsDisplay = (activeDay && activeDay.avg_visit_mins) || ((wardPayload && wardPayload.ward_settings && wardPayload.ward_settings.default_visit_mins) || 20);
+  document.getElementById("metric-progress").innerHTML = `${completedStops.length} / ${computed.length} <span class="metric-sub metric-chip-house" title="Default time per house">🏠 ${defaultVisitMinsDisplay}m</span>`;
   document.getElementById("metric-dinner-eta").innerHTML = finalStop
     ? `${finalStop.arrivalFormatted} <span class="metric-sub">(${formatDriveDuration(totalExpectedMins)})</span>`
     : "--:--";
-  document.getElementById("metric-ratios").textContent = `${formatDriveDuration(totalTravelMins)} (${totalMiles.toFixed(1)} mi)`;
+  document.getElementById("metric-ratios").innerHTML = `${formatDriveDuration(totalTransitionMins)} (${totalMiles.toFixed(1)} mi)${bufferMins > 0 ? ` <span class="metric-sub metric-chip-group" title="Group get-down & get-in buffer between houses">👥 ${bufferMins}m</span>` : ""}`;
   document.getElementById("progress-fill").style.width = `${computed.length ? (completedStops.length / computed.length) * 100 : 0}%`;
 
   const mapAddBtn = document.getElementById("btn-map-add-house");
@@ -1994,7 +2019,7 @@ function render() {
                 <span class="map-day-title">🎄 ${escapeHtml(d.label)}</span>
                 <span class="map-day-stops">${dHouses.length} ${stopWord}</span>
               </span>
-              <span class="map-day-pill-meta">🚗 ${dSched.totalMiles.toFixed(1)} mi · ${formatDriveDuration(dSched.totalTravelMins)}</span>
+              <span class="map-day-pill-meta">🚗 ${dSched.totalMiles.toFixed(1)} mi · ${formatDriveDuration(dSched.totalTravelMins + dSched.totalBufferMins)}</span>
             </button>
           `;
         })
@@ -2009,7 +2034,7 @@ function render() {
       mapStatsHud.textContent = "";
     } else {
       mapStatsHud.classList.remove("hidden");
-      mapStatsHud.textContent = `🚗 ${totalMiles.toFixed(1)} mi · ${formatDriveDuration(totalTravelMins)}`;
+      mapStatsHud.textContent = `🚗 ${totalMiles.toFixed(1)} mi · ${formatDriveDuration(totalTransitionMins)}`;
     }
   }
   document.getElementById("snapshot-miles-label").textContent = `• ${totalMiles.toFixed(1)} mi • ${computed.length} stops`;
@@ -2053,7 +2078,7 @@ function render() {
       <section class="hero-card">
         <div class="hero-eyebrow">
           <span class="hero-tag">🔴 LIVE • Stop #${currentStop.index + 1} of ${computed.length}</span>
-          <span class="hero-eta">${currentStop.arrivalFormatted} – ${currentStop.departureFormatted}</span>
+          <span class="hero-eta">${isEndStop(currentStop) ? `Arrive ${currentStop.arrivalFormatted}` : `${currentStop.arrivalFormatted} – ${currentStop.departureFormatted}`}</span>
         </div>
         <div class="hero-family">${escapeHtml(currentStop.family_name)}</div>
         <div class="hero-address" onclick="copyText('${escapeJs(currentStop.address)}', 'Address copied!')">📍 ${escapeHtml(currentStop.address)}</div>
@@ -2112,11 +2137,19 @@ function render() {
           const isCur = currentStop && s.id === currentStop.id;
           const navUrl = getNavUrl(s.address, s.lat, s.lng);
           const isWalk = (s.distance_label || "").toLowerCase().includes("walk");
+          const miOnlyMatch = String(s.distance_label || "").match(/(\d+(?:\.\d+)?\s*mi)\b/i);
+          const legRoadLabel = miOnlyMatch ? `${s.driveFromPrev}m · ${miOnlyMatch[1]}` : `${s.driveFromPrev}m`;
           const connector =
             s.index === 0 || searchQuery
               ? ""
               : `<div class="drive-connector ${isWalk ? "walk-leg" : ""}">
-                  <span class="drive-pill">${isWalk ? "🚶" : "🚗"} ${s.driveFromPrev} min ${s.distance_label ? `(${escapeHtml(s.distance_label)})` : ""}</span>
+                  <span class="drive-pill">
+                    <span class="drive-seg-road">${isWalk ? "🚶" : "🚗"} ${escapeHtml(legRoadLabel)}</span>${
+                      s.bufferFromPrev > 0
+                        ? `<span class="drive-seg-group" title="${s.bufferFromPrev} min group get-down &amp; get-in buffer">👥 +${s.bufferFromPrev}m</span>`
+                        : ""
+                    }
+                  </span>
                   <span>Arrive ${s.arrivalFormatted}</span>
                 </div>`;
           const roleBadge =
@@ -2133,7 +2166,8 @@ function render() {
               <div class="card-top">
                 <div class="seq-and-time">
                   <span class="seq-badge ${isCur ? "seq-badge-santa" : ""}">${isCur ? renderMiniSantaSvg(15) : ""}#${s.index + 1}</span>
-                  <span class="time-window">${s.arrivalFormatted} – ${s.departureFormatted}</span>
+                  <span class="time-window">${isEndStop(s) ? `Arrive ${s.arrivalFormatted}` : `${s.arrivalFormatted} – ${s.departureFormatted}`}</span>
+                  ${isEndStop(s) ? "" : `<span class="visit-dur-pill" title="Planned caroling time at this house">🏠 ${s.duration}m</span>`}
                   ${roleBadge}
                   ${distBadge}
                 </div>
@@ -2224,12 +2258,13 @@ async function shiftScheduleToNow() {
 
   const now = new Date();
   const nowMins = now.getHours() * 60 + now.getMinutes();
+  const bufferMins = getDayBufferMins(activeDay);
   let elapsed = 0;
   for (let i = 0; i < nextIdx; i++) {
-    if (i > 0) elapsed += Number(houses[i].drive_mins) || 0;
+    if (i > 0) elapsed += (Number(houses[i].drive_mins) || 0) + bufferMins;
     elapsed += Number(houses[i].visit_mins) || activeDay.avg_visit_mins || 20;
   }
-  if (nextIdx > 0) elapsed += Number(houses[nextIdx].drive_mins) || 0;
+  if (nextIdx > 0) elapsed += (Number(houses[nextIdx].drive_mins) || 0) + bufferMins;
 
   const adjusted = (((nowMins - elapsed) % 1440) + 1440) % 1440;
   activeDay.start_time = `${String(Math.floor(adjusted / 60)).padStart(2, "0")}:${String(adjusted % 60).padStart(2, "0")}`;
@@ -2247,7 +2282,7 @@ async function shiftScheduleToNow() {
       p_carol_date: activeDay.carol_date || null,
       p_start_time: activeDay.start_time,
       p_avg_visit_mins: activeDay.avg_visit_mins || 20,
-      p_drive_buffer_mins: activeDay.drive_buffer_mins || 5
+      p_drive_buffer_mins: bufferMins
     });
     await sbClient.rpc("admin_save_house_order", {
       p_ward_id: activeWardId,
@@ -2327,13 +2362,14 @@ async function resetDayCheckIns() {
 function copyFullDaySchedule() {
   const activeDay = getDays().find((d) => d.id === activeDayId);
   if (!activeDay) return;
-  const { computed, totalTravelMins, totalMiles } = calculateSchedule(activeDay, getDayHouses(activeDay.id));
+  const { computed, totalTravelMins, totalBufferMins, bufferMins, totalMiles } = calculateSchedule(activeDay, getDayHouses(activeDay.id));
   if (!computed.length) return showToast("No stops to copy");
 
   const w = CFG.WARDS[activeWardId];
-  let txt = `🎄 *St. Mary's Christmas Carol — ${w.full}*\n📅 ${activeDay.label} (${computed.length} houses • ${totalMiles.toFixed(1)} mi • ~${totalTravelMins}m drive)\n\n`;
+  let txt = `🎄 *St. Mary's Christmas Carol — ${w.full}*\n📅 ${activeDay.label} (${computed.length} houses • ${totalMiles.toFixed(1)} mi • ~${totalTravelMins + totalBufferMins}m travel${bufferMins > 0 ? ` incl. ${bufferMins}m buffer` : ""})\n\n`;
   computed.forEach((s) => {
-    txt += `${s.index + 1}. *${s.family_name}* (${s.arrivalFormatted} – ${s.departureFormatted})${s.stop_role === "END" ? " 🍽️" : ""}\n   📍 ${s.address}\n`;
+    const timeLabel = isEndStop(s) ? `Arrive ${s.arrivalFormatted}` : `${s.arrivalFormatted} – ${s.departureFormatted}`;
+    txt += `${s.index + 1}. *${s.family_name}* (${timeLabel})${s.stop_role === "END" ? " 🍽️" : ""}\n   📍 ${s.address}\n`;
   });
   copyText(txt, "📋 Full day schedule copied to clipboard!");
 }
@@ -2345,7 +2381,7 @@ function openPrintOptionsModal() {
   document.getElementById("print-options-modal").classList.add("open");
 }
 
-function buildPrintHeaderHtml(w, activeDay, seasonName, gatherStr, finalStop, count, defaultVisitMins, totalTravelMins, totalMiles, subtitlePrefix, coordLine) {
+function buildPrintHeaderHtml(w, activeDay, seasonName, gatherStr, finalStop, count, defaultVisitMins, totalTravelMins, totalMiles, subtitlePrefix, coordLine, bufferMins = 0) {
   return `
     <div class="pb-header">
       <div class="pb-brand">
@@ -2362,7 +2398,7 @@ function buildPrintHeaderHtml(w, activeDay, seasonName, gatherStr, finalStop, co
       </div>
       <div class="pb-meta">
         <div>Gather: <strong>${gatherStr}</strong> • Final ETA: <strong>${finalStop ? finalStop.arrivalFormatted : "--"}</strong></div>
-        <div><strong>${count} stops</strong> • <strong>${defaultVisitMins}m/house</strong> • <strong>${formatDriveDuration(totalTravelMins)} (${totalMiles.toFixed(1)} mi)</strong></div>
+        <div><strong>${count} stops</strong> • <strong>${defaultVisitMins}m/house</strong>${bufferMins > 0 ? ` • <strong>+${bufferMins}m buffer</strong>` : ""} • <strong>${formatDriveDuration(totalTravelMins)} (${totalMiles.toFixed(1)} mi)</strong></div>
         ${coordLine || ""}
       </div>
     </div>
@@ -2374,7 +2410,8 @@ function printDayBackup(mode = "schedule") {
   const activeDay = getDays().find((d) => d.id === activeDayId);
   if (!activeDay) return showToast("No carol day selected");
   const houses = getDayHouses(activeDay.id);
-  const { computed, totalTravelMins, totalMiles } = calculateSchedule(activeDay, houses);
+  const { computed, totalTravelMins, totalBufferMins, bufferMins, totalMiles } = calculateSchedule(activeDay, houses);
+  const totalTransitionMins = totalTravelMins + totalBufferMins;
   if (!computed.length) return showToast("No houses scheduled for this day");
 
   const sheet = document.getElementById("print-backup-sheet");
@@ -2418,12 +2455,12 @@ function printDayBackup(mode = "schedule") {
         s.index === 0
           ? "Start"
           : (s.distance_label || "").toLowerCase().includes("walk")
-          ? "🚶 Walk"
-          : `${s.driveFromPrev}m${miMatch ? " • " + miMatch[1] : ""}`;
+          ? `🚶 Walk${s.bufferFromPrev > 0 ? ` +${s.bufferFromPrev}m` : ""}`
+          : `${s.driveFromPrev}m${s.bufferFromPrev > 0 ? `+${s.bufferFromPrev}m` : ""}${miMatch ? " • " + miMatch[1] : ""}`;
       return `
         <tr>
           <td class="pb-num">#${s.index + 1}</td>
-          <td class="pb-time">${s.arrivalFormatted} – ${s.departureFormatted}<div class="pb-note">${s.duration}m visit</div></td>
+          <td class="pb-time">${isEndStop(s) ? `Arrive ${s.arrivalFormatted}` : `${s.arrivalFormatted} – ${s.departureFormatted}<div class="pb-note">${s.duration}m visit</div>`}</td>
           <td>
             <div class="pb-fam">${escapeHtml(s.family_name)}${roleTag}</div>
             ${noteHtml}
@@ -2438,7 +2475,7 @@ function printDayBackup(mode = "schedule") {
 
   const schedulePageHtml = `
     <div>
-      ${buildPrintHeaderHtml(w, activeDay, seasonName, gatherStr, finalStop, computed.length, defaultVisitMins, totalTravelMins, totalMiles, "📋 Schedule", coordLine)}
+      ${buildPrintHeaderHtml(w, activeDay, seasonName, gatherStr, finalStop, computed.length, defaultVisitMins, totalTransitionMins, totalMiles, "📋 Schedule", coordLine, bufferMins)}
       <table class="pb-table">
         <thead>
           <tr>
@@ -2479,7 +2516,7 @@ function printDayBackup(mode = "schedule") {
 
   const mapPageHtml = `
     <div class="${mode === "both" ? "pb-page-break" : ""}">
-      ${buildPrintHeaderHtml(w, activeDay, seasonName, gatherStr, finalStop, computed.length, defaultVisitMins, totalTravelMins, totalMiles, "🗺️ Route Map", "")}
+      ${buildPrintHeaderHtml(w, activeDay, seasonName, gatherStr, finalStop, computed.length, defaultVisitMins, totalTransitionMins, totalMiles, "🗺️ Route Map", "", bufferMins)}
       <div class="pb-map-frame">
         ${mapSvgHtml}
         <div class="pb-map-legend">
@@ -4147,6 +4184,8 @@ function populateAdminControls() {
 
   const s = (wardPayload && wardPayload.ward_settings) || {};
   document.getElementById("adm-visit-mins").value = s.default_visit_mins || 20;
+  const bufInput = document.getElementById("adm-buffer-mins");
+  if (bufInput) bufInput.value = parseBufferMins(s.drive_buffer_mins, 5);
   document.getElementById("adm-coord-name").value = s.coordinator_name || "";
   document.getElementById("adm-coord-phone").value = s.coordinator_phone || "";
   document.getElementById("adm-banner").value = s.instructions_banner || "";
@@ -4193,7 +4232,7 @@ function renderAdminSeasonsAndDays() {
         <div class="admin-item-row">
           <div class="admin-item-main">
             <div class="admin-item-name">${escapeHtml(d.label)}</div>
-            <div class="admin-item-sub">${d.carol_date || "No date"} • Start ${minutesToTimeStr(timeStrToMinutes(d.start_time))} • ${d.avg_visit_mins || 20}m/house</div>
+            <div class="admin-item-sub">${d.carol_date || "No date"} • Start ${minutesToTimeStr(timeStrToMinutes(d.start_time))} • ${d.avg_visit_mins || 20}m/house • ${parseBufferMins(d.drive_buffer_mins, 5)}m buffer</div>
           </div>
           <div class="admin-item-btns">
             <button class="mini-btn" onclick="editCarolDay('${d.id}')">✏️ Edit</button>
@@ -4284,6 +4323,9 @@ async function editCarolDay(dayId) {
   const carolDate = window.prompt("Carol Date (YYYY-MM-DD, optional):", d.carol_date || "") || null;
   const startTime = window.prompt("Start Time (HH:MM 24h, e.g. 14:00):", d.start_time || "14:00") || "14:00";
   const avgMins = parseInt(window.prompt("Minutes per House:", String(d.avg_visit_mins || 20)), 10) || 20;
+  const bufPrompt = window.prompt("Group Buffer Minutes (get-down/get-in between houses, 0 = off):", String(parseBufferMins(d.drive_buffer_mins, 5)));
+  if (bufPrompt === null) return;
+  const bufMins = parseBufferMins(bufPrompt, parseBufferMins(d.drive_buffer_mins, 5));
 
   const { data } = await sbClient.rpc("admin_upsert_carol_day", {
     p_ward_id: activeWardId,
@@ -4295,7 +4337,7 @@ async function editCarolDay(dayId) {
     p_carol_date: carolDate,
     p_start_time: startTime.trim(),
     p_avg_visit_mins: avgMins,
-    p_drive_buffer_mins: d.drive_buffer_mins || 5
+    p_drive_buffer_mins: bufMins
   });
   if (data && data.ok) {
     await syncActiveWardOnline(true);
@@ -4339,8 +4381,8 @@ async function promptAddNewDay() {
     p_label: label,
     p_carol_date: dateStr,
     p_start_time: startTime,
-    p_avg_visit_mins: 20,
-    p_drive_buffer_mins: 5
+    p_avg_visit_mins: (wardPayload && wardPayload.ward_settings && wardPayload.ward_settings.default_visit_mins) || 20,
+    p_drive_buffer_mins: parseBufferMins(wardPayload && wardPayload.ward_settings && wardPayload.ward_settings.drive_buffer_mins, 5)
   });
   if (data && data.ok) {
     await syncActiveWardOnline(true);
@@ -4485,8 +4527,8 @@ async function geocodeAndSaveImport() {
         p_label: dayLabel,
         p_carol_date: null,
         p_start_time: "14:00",
-        p_avg_visit_mins: 20,
-        p_drive_buffer_mins: 5
+        p_avg_visit_mins: (wardPayload && wardPayload.ward_settings && wardPayload.ward_settings.default_visit_mins) || 20,
+        p_drive_buffer_mins: parseBufferMins(wardPayload && wardPayload.ward_settings && wardPayload.ward_settings.drive_buffer_mins, 5)
       });
       dayObj = { id: dRes.day_id, label: dayLabel };
       existingDays.push(dayObj);
@@ -4946,13 +4988,16 @@ async function saveAdminWardSettings() {
   const prev = (wardPayload && wardPayload.ward_settings) || {};
   const newVisitMins = Math.max(1, parseInt(document.getElementById("adm-visit-mins").value, 10) || 20);
   const oldVisitMins = Number(prev.default_visit_mins) || 20;
+  const bufEl = document.getElementById("adm-buffer-mins");
+  const newBufferMins = parseBufferMins(bufEl ? bufEl.value : prev.drive_buffer_mins, 5);
+  const oldBufferMins = parseBufferMins(prev.drive_buffer_mins, 5);
 
   const { data } = await sbClient.rpc("admin_save_ward_settings", {
     p_ward_id: activeWardId,
     p_admin_code: adminSession.code,
     p_settings: {
       default_visit_mins: newVisitMins,
-      drive_buffer_mins: prev.drive_buffer_mins || 5,
+      drive_buffer_mins: newBufferMins,
       coordinator_name: document.getElementById("adm-coord-name").value.trim(),
       coordinator_phone: document.getElementById("adm-coord-phone").value.trim(),
       meeting_point: prev.meeting_point || "",
@@ -4961,8 +5006,8 @@ async function saveAdminWardSettings() {
   });
 
   if (data && data.ok) {
-    // Sync new Mins / House across all active season days & non-END houses so ETAs & Route Timer match immediately
-    if (newVisitMins !== oldVisitMins && wardPayload && wardPayload.active_season) {
+    // Sync new Mins / House & Group Buffer across all active season days so ETAs & Route Timer match immediately
+    if ((newVisitMins !== oldVisitMins || newBufferMins !== oldBufferMins) && wardPayload && wardPayload.active_season) {
       const days = getDays();
       for (const d of days) {
         await sbClient.rpc("admin_upsert_carol_day", {
@@ -4975,26 +5020,28 @@ async function saveAdminWardSettings() {
           p_carol_date: d.carol_date || null,
           p_start_time: d.start_time || "14:00",
           p_avg_visit_mins: newVisitMins,
-          p_drive_buffer_mins: d.drive_buffer_mins || 5
+          p_drive_buffer_mins: newBufferMins
         });
 
-        const dayHouses = getDayHouses(d.id);
-        if (dayHouses.length > 0) {
-          const updatedHouses = dayHouses.map((h) => ({
-            ...h,
-            visit_mins: h.stop_role === "END" ? h.visit_mins : newVisitMins
-          }));
-          await sbClient.rpc("admin_save_house_order", {
-            p_ward_id: activeWardId,
-            p_admin_code: adminSession.code,
-            p_carol_day_id: d.id,
-            p_ordered_houses: updatedHouses
-          });
+        if (newVisitMins !== oldVisitMins) {
+          const dayHouses = getDayHouses(d.id);
+          if (dayHouses.length > 0) {
+            const updatedHouses = dayHouses.map((h) => ({
+              ...h,
+              visit_mins: h.stop_role === "END" ? h.visit_mins : newVisitMins
+            }));
+            await sbClient.rpc("admin_save_house_order", {
+              p_ward_id: activeWardId,
+              p_admin_code: adminSession.code,
+              p_carol_day_id: d.id,
+              p_ordered_houses: updatedHouses
+            });
+          }
         }
       }
 
       // Reset idle timer so Hero button immediately reflects the new Mins / House
-      if (!houseTimer.running) {
+      if (newVisitMins !== oldVisitMins && !houseTimer.running) {
         localStorage.removeItem(keyHouseTimer(activeWardId));
         houseTimer.stopId = null;
       }
@@ -5003,7 +5050,7 @@ async function saveAdminWardSettings() {
 
     await syncActiveWardOnline(true);
     populateAdminControls();
-    showToast(`Ward info saved (${newVisitMins}m/house synced)!`);
+    showToast(`Ward info saved (${newVisitMins}m/house • ${newBufferMins}m buffer synced)!`);
   }
 }
 
