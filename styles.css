@@ -1143,43 +1143,103 @@ body.light-theme .map-zoom-btn.add-btn {
 }
 .drive-connector.walk-leg { border-left-color: var(--accent-purple); }
 .drive-pill {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 0;
   background: var(--bg-surface-elevated);
-  border: 1.5px solid var(--border-strong);
+  border: 1px solid rgba(148, 163, 184, 0.28);
   color: var(--text-primary);
   padding: 0;
   border-radius: 99px;
   font-size: 0.76rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
   font-family: inherit;
   overflow: hidden;
   line-height: 1.2;
+  max-width: 100%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+html.light-theme .drive-pill {
+  border-color: rgba(15, 35, 29, 0.16);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 .drive-seg-road {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 10px;
+  padding: 4px 10px 5px;
+  background: rgba(56, 189, 248, 0.08);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+html.light-theme .drive-seg-road {
+  background: rgba(2, 132, 199, 0.07);
+}
+.drive-seg-road .pill-ico {
+  color: var(--accent-sky);
+  flex-shrink: 0;
+}
+html.light-theme .drive-seg-road .pill-ico {
+  color: #0284C7;
+}
+.drive-connector.walk-leg .drive-seg-road .pill-ico {
+  color: var(--accent-purple);
+}
+.drive-mins-num {
+  font-weight: 800;
+}
+.drive-dist-muted {
+  font-weight: 600;
+  opacity: 0.72;
 }
 .drive-seg-group {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 4px 9px 4px 8px;
-  background: rgba(245, 197, 66, 0.16);
+  padding: 4px 10px 5px 8px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.22) 0%, rgba(245, 197, 66, 0.14) 100%);
   color: var(--accent-gold);
-  border-left: 1px solid rgba(245, 197, 66, 0.38);
+  border-left: 1px solid rgba(245, 197, 66, 0.3);
   font-weight: 800;
   white-space: nowrap;
 }
-html.light-theme .drive-seg-group {
-  background: rgba(180, 83, 9, 0.12);
-  color: #B45309;
-  border-left-color: rgba(180, 83, 9, 0.28);
+.drive-seg-group .pill-ico {
+  color: var(--accent-gold);
+  flex-shrink: 0;
 }
+html.light-theme .drive-seg-group {
+  background: linear-gradient(135deg, rgba(217, 119, 6, 0.14) 0%, rgba(245, 158, 11, 0.08) 100%);
+  color: #B45309;
+  border-left-color: rgba(180, 83, 9, 0.24);
+}
+html.light-theme .drive-seg-group .pill-ico {
+  color: #B45309;
+}
+.drive-pill-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  display: flex;
+  pointer-events: none;
+}
+.drive-bar-road {
+  background: rgba(56, 189, 248, 0.78);
+  height: 100%;
+}
+.drive-connector.walk-leg .drive-bar-road {
+  background: rgba(192, 132, 252, 0.8);
+}
+.drive-bar-group {
+  background: rgba(245, 197, 66, 0.9);
+  height: 100%;
+}
+html.light-theme .drive-bar-road { background: rgba(2, 132, 199, 0.72); }
+html.light-theme .drive-bar-group { background: rgba(217, 119, 6, 0.85); }
 .visit-dur-pill {
   display: inline-flex;
   align-items: center;
@@ -1188,28 +1248,52 @@ html.light-theme .drive-seg-group {
   border-radius: 99px;
   font-size: 0.72rem;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
   background: rgba(16, 185, 129, 0.14);
   color: var(--accent-mint);
   border: 1px solid rgba(16, 185, 129, 0.34);
   white-space: nowrap;
+}
+.visit-dur-pill .pill-ico {
+  flex-shrink: 0;
 }
 html.light-theme .visit-dur-pill {
   background: rgba(6, 95, 70, 0.1);
   color: #065F46;
   border-color: rgba(6, 95, 70, 0.25);
 }
-.metric-chip-house {
-  margin-left: 4px;
-  color: var(--accent-mint);
-  font-weight: 800;
-}
+.metric-chip-house,
 .metric-chip-group {
-  margin-left: 5px;
-  color: var(--accent-gold);
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  margin-left: 4px;
   font-weight: 800;
+  vertical-align: middle;
 }
+.metric-chip-house { color: var(--accent-mint); }
+.metric-chip-group { color: var(--accent-gold); }
 html.light-theme .metric-chip-house { color: #065F46; }
 html.light-theme .metric-chip-group { color: #B45309; }
+@media (max-width: 420px) {
+  .drive-connector {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .drive-pill {
+    font-size: 0.72rem;
+  }
+  .drive-seg-road {
+    padding: 3px 8px 4px;
+  }
+  .drive-seg-group {
+    padding: 3px 8px 4px 7px;
+  }
+  .visit-dur-pill {
+    font-size: 0.69rem;
+    padding: 2px 6px;
+  }
+}
 .stop-card {
   background: var(--bg-surface);
   border: 2px solid var(--border-subtle);
