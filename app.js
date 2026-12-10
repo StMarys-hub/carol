@@ -3009,7 +3009,52 @@ function toggleAddSongPanel() {
 function openSongbookPrintModal() {
   const songs = getCombinedSongs();
   if (!songs.length) return showToast("No songs available to print");
+  const panel = document.getElementById("sb-select-songs-panel");
+  const listEl = document.getElementById("sb-select-songs-list");
+  if (panel) panel.style.display = "none";
+  if (listEl) {
+    listEl.innerHTML = songs
+      .map(
+        (s, i) => `
+          <label class="sb-select-item">
+            <input type="checkbox" value="${i}" checked onchange="updatePrintSelectedCount()" />
+            <span class="sb-select-num">#${i + 1}</span>
+            <span class="sb-select-title">${escapeHtml(s.title || `Song ${i + 1}`)}</span>
+          </label>
+        `
+      )
+      .join("");
+    updatePrintSelectedCount();
+  }
   document.getElementById("songbook-print-modal").classList.add("open");
+}
+
+function togglePrintSongSelector() {
+  const panel = document.getElementById("sb-select-songs-panel");
+  if (!panel) return;
+  const opening = panel.style.display === "none";
+  panel.style.display = opening ? "block" : "none";
+  if (opening) updatePrintSelectedCount();
+}
+
+function setAllPrintSongsSelected(checked) {
+  const boxes = document.querySelectorAll('#sb-select-songs-list input[type="checkbox"]');
+  boxes.forEach((b) => {
+    b.checked = Boolean(checked);
+  });
+  updatePrintSelectedCount();
+}
+
+function updatePrintSelectedCount() {
+  const boxes = Array.from(document.querySelectorAll('#sb-select-songs-list input[type="checkbox"]'));
+  const selectedCount = boxes.filter((b) => b.checked).length;
+  const countEl = document.getElementById("sb-selected-count");
+  const btnEl = document.getElementById("btn-print-selected-songs");
+  if (countEl) countEl.textContent = `${selectedCount} of ${boxes.length} selected`;
+  if (btnEl) {
+    btnEl.textContent = `🖨️ Print Selected (${selectedCount} ${selectedCount === 1 ? "Song" : "Songs"})`;
+    btnEl.disabled = selectedCount === 0;
+  }
 }
 
 function hasRealLyrics(text, script) {
@@ -3284,9 +3329,19 @@ function buildOptimalTwoColSpread(sandbox, cleanedLyrics, langChoice, lyricsClas
 }
 
 function printSongbook(mode = "all") {
-  closeModal("songbook-print-modal");
   const songs = getCombinedSongs();
   if (!songs.length) return showToast("No songs available to print");
+
+  let selectedIdxSet = null;
+  if (mode === "selected") {
+    const checked = Array.from(document.querySelectorAll('#sb-select-songs-list input[type="checkbox"]:checked'))
+      .map((el) => parseInt(el.value, 10))
+      .filter((n) => Number.isInteger(n) && n >= 0 && n < songs.length);
+    if (!checked.length) return showToast("Select at least 1 song to print");
+    selectedIdxSet = new Set(checked);
+  }
+
+  closeModal("songbook-print-modal");
 
   const sheet = document.getElementById("print-backup-sheet");
   if (!sheet) return window.print();
@@ -3395,11 +3450,12 @@ function printSongbook(mode = "all") {
       const buildSectionHtml = ({ scriptChoice, sectionTitleSuffix, metaPrefix, startNewPage }) => {
         const filtered = songs
           .map((s, i) => {
+            if (selectedIdxSet && !selectedIdxSet.has(i)) return null;
             const cleaned = clean(s.lyrics || "");
             return { song: s, num: i + 1, cleaned, displayTitle: getPrintableSongTitle(s, cleaned, scriptChoice) };
           })
           .filter((item) => {
-            if (!item.cleaned || !item.displayTitle) return false;
+            if (!item || !item.cleaned || !item.displayTitle) return false;
             const p = splitLyricsByScript(item.cleaned);
             if (scriptChoice === "ml") return Boolean(p.ml);
             if (scriptChoice === "en") return Boolean(p.en);
@@ -3421,7 +3477,7 @@ function printSongbook(mode = "all") {
                 <div class="sb-cover-title">${escapeHtml(seasonName)} Songbook — ${escapeHtml(w.full)}${sectionTitleSuffix ? ` (${escapeHtml(sectionTitleSuffix)})` : ""}</div>
               </div>
             </div>
-            <div class="sb-cover-meta">${metaPrefix ? `${escapeHtml(metaPrefix)} • ` : ""}${sizeLabel ? `${escapeHtml(sizeLabel)} • ` : ""}${filtered.length} Songs • ${escapeHtml(printedAt)}</div>
+            <div class="sb-cover-meta">${selectedIdxSet ? "Selected • " : ""}${metaPrefix ? `${escapeHtml(metaPrefix)} • ` : ""}${sizeLabel ? `${escapeHtml(sizeLabel)} • ` : ""}${filtered.length} ${filtered.length === 1 ? "Song" : "Songs"} • ${escapeHtml(printedAt)}</div>
           </div>
           <div class="sb-toc">${tocHtml}</div>
         `;

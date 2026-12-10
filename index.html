@@ -25,7 +25,7 @@
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=66" />
+  <link rel="stylesheet" href="./styles.css?v=67" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -979,7 +979,19 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
       </div>
       <div style="display: flex; flex-direction: column; gap: 9px;">
         <button class="btn-full btn-gold" onclick="printSongbook('all')">📖 Full Songbook (2-Column Hymnal)</button>
-        <button class="btn-full btn-save" onclick="printSongbook('current')">📄 Current Song Only (Large Print)</button>
+        <button class="btn-full btn-save" onclick="printSongbook('current')">📄 Current Song Only (1-Page Sheet)</button>
+        <button type="button" class="btn-full btn-secondary" id="btn-toggle-select-songs" onclick="togglePrintSongSelector()">☑️ Print Selected Songs…</button>
+      </div>
+      <div id="sb-select-songs-panel" class="sb-select-panel" style="display: none;">
+        <div class="sb-select-head">
+          <span id="sb-selected-count" class="sb-select-count">0 selected</span>
+          <div class="sb-select-actions">
+            <button type="button" class="mini-btn" onclick="setAllPrintSongsSelected(true)">All</button>
+            <button type="button" class="mini-btn" onclick="setAllPrintSongsSelected(false)">Clear</button>
+          </div>
+        </div>
+        <div id="sb-select-songs-list" class="sb-select-list"></div>
+        <button type="button" class="btn-full btn-gold" id="btn-print-selected-songs" onclick="printSongbook('selected')" style="margin-top: 8px;">🖨️ Print Selected Songs</button>
       </div>
     </div>
   </div>
@@ -989,9 +1001,9 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./supabase-config.js?v=66" charset="UTF-8"></script>
-  <script src="./optimizer.js?v=66" charset="UTF-8"></script>
-  <script src="./songbook.js?v=66" charset="UTF-8"></script>
-  <script src="./app.js?v=66" charset="UTF-8"></script>
+  <script src="./supabase-config.js?v=67" charset="UTF-8"></script>
+  <script src="./optimizer.js?v=67" charset="UTF-8"></script>
+  <script src="./songbook.js?v=67" charset="UTF-8"></script>
+  <script src="./app.js?v=67" charset="UTF-8"></script>
 </body>
 </html>

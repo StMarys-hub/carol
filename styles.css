@@ -2554,6 +2554,67 @@ textarea {
   font-size: 7.2pt;
   color: #64748B;
 }
+.sb-select-panel {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+}
+.sb-select-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.sb-select-count {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--accent-gold);
+}
+.sb-select-actions {
+  display: flex;
+  gap: 6px;
+}
+.sb-select-list {
+  max-height: 210px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 2px;
+}
+.sb-select-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.84rem;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.sb-select-item input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent-mint);
+  flex-shrink: 0;
+  margin: 0;
+}
+.sb-select-num {
+  font-weight: 800;
+  color: var(--accent-gold);
+  min-width: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.sb-select-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .toast {
   position: fixed;
