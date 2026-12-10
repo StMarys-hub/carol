@@ -25,7 +25,7 @@
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=67" />
+  <link rel="stylesheet" href="./styles.css?v=68" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -951,48 +951,87 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
     </div>
   </div>
 
-  <!-- Songbook Print Options Modal (DTP Church Hymnal / Large Print) -->
+  <!-- Songbook Print Options Modal (1-Tap Print Studio: All / This Song / Pick & Choose) -->
   <div id="songbook-print-modal" class="modal-backdrop" onclick="closeOnBackdrop(event, 'songbook-print-modal')">
-    <div class="modal-sheet" role="dialog" aria-modal="true" style="max-width: 440px;">
+    <div class="modal-sheet sb-print-modal-sheet" role="dialog" aria-modal="true" style="max-width: 450px;">
       <div class="modal-header">
         <h2>🖨️ Print Carol Songbook</h2>
         <button class="close-btn" onclick="closeModal('songbook-print-modal')">✕ Close</button>
       </div>
-      <p class="helper-text" style="margin-bottom: 10px; font-size: 0.85rem;">
-        Clean, ink-saving church hymnal print format with Malayalam-safe line spacing and numbered songs.
+      <p class="helper-text" style="margin-bottom: 12px; font-size: 0.82rem;">
+        Ink-saving church hymnal • Malayalam &amp; English ready
       </p>
-      <div class="form-group" style="margin-bottom: 10px;">
-        <label for="sb-print-lang">Lyrics Language / Script</label>
-        <select id="sb-print-lang">
-          <option value="both-sep">🌐 Both (Separated: Malayalam &amp; English)</option>
-          <option value="ml">മലയാളം Only (Malayalam)</option>
-          <option value="en">ABC English / Manglish Only</option>
-        </select>
+
+      <div class="sb-opt-group">
+        <div class="sb-opt-label">What to Print</div>
+        <div class="sb-seg-grid" role="radiogroup" aria-label="What to Print">
+          <button type="button" class="sb-seg-btn active" data-sb-scope="all" onclick="setSongbookPrintScope('all')">
+            <span class="sb-seg-main">📖 All Songs</span>
+            <span class="sb-seg-sub" id="sb-scope-all-sub">Full hymnal</span>
+          </button>
+          <button type="button" class="sb-seg-btn" data-sb-scope="current" onclick="setSongbookPrintScope('current')">
+            <span class="sb-seg-main">📄 This Song</span>
+            <span class="sb-seg-sub">1-page sheet</span>
+          </button>
+          <button type="button" class="sb-seg-btn" data-sb-scope="selected" onclick="setSongbookPrintScope('selected')">
+            <span class="sb-seg-main">✨ Pick &amp; Choose</span>
+            <span class="sb-seg-sub" id="sb-scope-pick-sub">Custom list</span>
+          </button>
+        </div>
       </div>
-      <div class="form-group" style="margin-bottom: 12px;">
-        <label for="sb-print-size">Print Font Size</label>
-        <select id="sb-print-size">
-          <option value="standard" selected>📖 Standard Hymnal (Auto / Compact — Default)</option>
-          <option value="12pt">🔎 12pt Print (Comfortable Reading)</option>
-          <option value="large">👓 Large Print (14pt — Senior / Dim-Light)</option>
-        </select>
-      </div>
-      <div style="display: flex; flex-direction: column; gap: 9px;">
-        <button class="btn-full btn-gold" onclick="printSongbook('all')">📖 Full Songbook (2-Column Hymnal)</button>
-        <button class="btn-full btn-save" onclick="printSongbook('current')">📄 Current Song Only (1-Page Sheet)</button>
-        <button type="button" class="btn-full btn-secondary" id="btn-toggle-select-songs" onclick="togglePrintSongSelector()">☑️ Print Selected Songs…</button>
-      </div>
+
+      <div id="sb-current-song-preview" class="sb-current-preview" style="display: none;"></div>
+
       <div id="sb-select-songs-panel" class="sb-select-panel" style="display: none;">
         <div class="sb-select-head">
-          <span id="sb-selected-count" class="sb-select-count">0 selected</span>
+          <span id="sb-selected-count" class="sb-select-count">0 picked</span>
           <div class="sb-select-actions">
             <button type="button" class="mini-btn" onclick="setAllPrintSongsSelected(true)">All</button>
             <button type="button" class="mini-btn" onclick="setAllPrintSongsSelected(false)">Clear</button>
           </div>
         </div>
         <div id="sb-select-songs-list" class="sb-select-list"></div>
-        <button type="button" class="btn-full btn-gold" id="btn-print-selected-songs" onclick="printSongbook('selected')" style="margin-top: 8px;">🖨️ Print Selected Songs</button>
       </div>
+
+      <div class="sb-opt-group">
+        <div class="sb-opt-label">Language / Script</div>
+        <div class="sb-seg-grid" role="radiogroup" aria-label="Language or Script">
+          <button type="button" class="sb-seg-btn active" data-sb-lang="both-sep" onclick="setSongbookPrintLang('both-sep')">
+            <span class="sb-seg-main">🌐 Both</span>
+            <span class="sb-seg-sub">ML + EN</span>
+          </button>
+          <button type="button" class="sb-seg-btn" data-sb-lang="ml" onclick="setSongbookPrintLang('ml')">
+            <span class="sb-seg-main">മലയാളം</span>
+            <span class="sb-seg-sub">Malayalam</span>
+          </button>
+          <button type="button" class="sb-seg-btn" data-sb-lang="en" onclick="setSongbookPrintLang('en')">
+            <span class="sb-seg-main">English</span>
+            <span class="sb-seg-sub">Manglish</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="sb-opt-group">
+        <div class="sb-opt-label">Font Size</div>
+        <div class="sb-seg-grid" role="radiogroup" aria-label="Print Font Size">
+          <button type="button" class="sb-seg-btn active" data-sb-size="standard" onclick="setSongbookPrintSize('standard')">
+            <span class="sb-seg-main">Compact</span>
+            <span class="sb-seg-sub">Default</span>
+          </button>
+          <button type="button" class="sb-seg-btn" data-sb-size="12pt" onclick="setSongbookPrintSize('12pt')">
+            <span class="sb-seg-main">12pt</span>
+            <span class="sb-seg-sub">Readable</span>
+          </button>
+          <button type="button" class="sb-seg-btn" data-sb-size="large" onclick="setSongbookPrintSize('large')">
+            <span class="sb-seg-main">14pt</span>
+            <span class="sb-seg-sub">Large Print</span>
+          </button>
+        </div>
+      </div>
+
+      <button type="button" class="btn-full btn-gold sb-print-go-btn" id="btn-sb-print-go" onclick="executeSongbookPrint()">
+        🖨️ Print All Songs
+      </button>
     </div>
   </div>
 
@@ -1001,9 +1040,9 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./supabase-config.js?v=67" charset="UTF-8"></script>
-  <script src="./optimizer.js?v=67" charset="UTF-8"></script>
-  <script src="./songbook.js?v=67" charset="UTF-8"></script>
-  <script src="./app.js?v=67" charset="UTF-8"></script>
+  <script src="./supabase-config.js?v=68" charset="UTF-8"></script>
+  <script src="./optimizer.js?v=68" charset="UTF-8"></script>
+  <script src="./songbook.js?v=68" charset="UTF-8"></script>
+  <script src="./app.js?v=68" charset="UTF-8"></script>
 </body>
 </html>

@@ -1,12 +1,12 @@
-const CACHE_NAME = "stmarys-carol-multiward-v67";
+const CACHE_NAME = "stmarys-carol-multiward-v68";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=67",
-  "./supabase-config.js?v=67",
-  "./optimizer.js?v=67",
-  "./songbook.js?v=67",
-  "./app.js?v=67",
+  "./styles.css?v=68",
+  "./supabase-config.js?v=68",
+  "./optimizer.js?v=68",
+  "./songbook.js?v=68",
+  "./app.js?v=68",
   "./manifest.webmanifest",
   "./icons/icon.svg",
   "./icons/icon-192.png",

@@ -3006,17 +3006,22 @@ function toggleAddSongPanel() {
   }
 }
 
+let sbPrintScope = "all"; // "all" | "current" | "selected"
+let sbPrintLang = "both-sep"; // "both-sep" | "ml" | "en"
+let sbPrintSize = "standard"; // "standard" | "12pt" | "large"
+
 function openSongbookPrintModal() {
   const songs = getCombinedSongs();
   if (!songs.length) return showToast("No songs available to print");
-  const panel = document.getElementById("sb-select-songs-panel");
+  const allSub = document.getElementById("sb-scope-all-sub");
+  if (allSub) allSub.textContent = `${songs.length} ${songs.length === 1 ? "song" : "songs"}`;
+
   const listEl = document.getElementById("sb-select-songs-list");
-  if (panel) panel.style.display = "none";
   if (listEl) {
     listEl.innerHTML = songs
       .map(
         (s, i) => `
-          <label class="sb-select-item">
+          <label class="sb-select-item checked">
             <input type="checkbox" value="${i}" checked onchange="updatePrintSelectedCount()" />
             <span class="sb-select-num">#${i + 1}</span>
             <span class="sb-select-title">${escapeHtml(s.title || `Song ${i + 1}`)}</span>
@@ -3024,17 +3029,26 @@ function openSongbookPrintModal() {
         `
       )
       .join("");
-    updatePrintSelectedCount();
   }
+
+  sbPrintScope = "all";
+  syncSongbookPrintModalUI();
   document.getElementById("songbook-print-modal").classList.add("open");
 }
 
-function togglePrintSongSelector() {
-  const panel = document.getElementById("sb-select-songs-panel");
-  if (!panel) return;
-  const opening = panel.style.display === "none";
-  panel.style.display = opening ? "block" : "none";
-  if (opening) updatePrintSelectedCount();
+function setSongbookPrintScope(scope) {
+  sbPrintScope = scope;
+  syncSongbookPrintModalUI();
+}
+
+function setSongbookPrintLang(lang) {
+  sbPrintLang = lang;
+  syncSongbookPrintModalUI();
+}
+
+function setSongbookPrintSize(size) {
+  sbPrintSize = size;
+  syncSongbookPrintModalUI();
 }
 
 function setAllPrintSongsSelected(checked) {
@@ -3046,15 +3060,81 @@ function setAllPrintSongsSelected(checked) {
 }
 
 function updatePrintSelectedCount() {
-  const boxes = Array.from(document.querySelectorAll('#sb-select-songs-list input[type="checkbox"]'));
-  const selectedCount = boxes.filter((b) => b.checked).length;
+  const items = Array.from(document.querySelectorAll("#sb-select-songs-list .sb-select-item"));
+  let selectedCount = 0;
+  items.forEach((lbl) => {
+    const cb = lbl.querySelector('input[type="checkbox"]');
+    const isChk = Boolean(cb && cb.checked);
+    lbl.classList.toggle("checked", isChk);
+    if (isChk) selectedCount++;
+  });
   const countEl = document.getElementById("sb-selected-count");
-  const btnEl = document.getElementById("btn-print-selected-songs");
-  if (countEl) countEl.textContent = `${selectedCount} of ${boxes.length} selected`;
-  if (btnEl) {
-    btnEl.textContent = `🖨️ Print Selected (${selectedCount} ${selectedCount === 1 ? "Song" : "Songs"})`;
-    btnEl.disabled = selectedCount === 0;
+  const pickSub = document.getElementById("sb-scope-pick-sub");
+  if (countEl) countEl.textContent = `${selectedCount} of ${items.length} picked`;
+  if (pickSub) pickSub.textContent = sbPrintScope === "selected" ? `${selectedCount} picked` : "Custom list";
+  updateSongbookPrintGoButton(selectedCount);
+}
+
+function updateSongbookPrintGoButton(selectedCountOverride) {
+  const btn = document.getElementById("btn-sb-print-go");
+  if (!btn) return;
+  const songs = getCombinedSongs();
+  const sizeTag = sbPrintSize === "12pt" ? " • 12pt" : sbPrintSize === "large" ? " • 14pt" : "";
+
+  if (sbPrintScope === "current") {
+    const idx = window.CarolSongbook ? window.CarolSongbook.getActiveIdx() : 0;
+    const cur = songs[idx] || songs[0];
+    const shortTitle = cur ? String(cur.title || "").slice(0, 22) : "Song";
+    btn.disabled = false;
+    btn.textContent = `🖨️ Print #${idx + 1} ${shortTitle}${cur && String(cur.title || "").length > 22 ? "…" : ""}${sizeTag}`;
+  } else if (sbPrintScope === "selected") {
+    const picked =
+      typeof selectedCountOverride === "number"
+        ? selectedCountOverride
+        : document.querySelectorAll('#sb-select-songs-list input[type="checkbox"]:checked').length;
+    btn.disabled = picked === 0;
+    btn.textContent =
+      picked === 0
+        ? "✨ Pick at least 1 song above"
+        : `🖨️ Print ${picked} Picked ${picked === 1 ? "Song" : "Songs"}${sizeTag}`;
+  } else {
+    btn.disabled = false;
+    btn.textContent = `🖨️ Print All ${songs.length} Songs${sizeTag}`;
   }
+}
+
+function syncSongbookPrintModalUI() {
+  document.querySelectorAll("[data-sb-scope]").forEach((el) => {
+    el.classList.toggle("active", el.getAttribute("data-sb-scope") === sbPrintScope);
+  });
+  document.querySelectorAll("[data-sb-lang]").forEach((el) => {
+    el.classList.toggle("active", el.getAttribute("data-sb-lang") === sbPrintLang);
+  });
+  document.querySelectorAll("[data-sb-size]").forEach((el) => {
+    el.classList.toggle("active", el.getAttribute("data-sb-size") === sbPrintSize);
+  });
+
+  const panel = document.getElementById("sb-select-songs-panel");
+  if (panel) panel.style.display = sbPrintScope === "selected" ? "block" : "none";
+
+  const preview = document.getElementById("sb-current-song-preview");
+  if (preview) {
+    if (sbPrintScope === "current") {
+      const songs = getCombinedSongs();
+      const idx = window.CarolSongbook ? window.CarolSongbook.getActiveIdx() : 0;
+      const cur = songs[idx] || songs[0];
+      preview.textContent = cur ? `📄 Currently open: #${idx + 1} ${cur.title}` : "";
+      preview.style.display = cur ? "block" : "none";
+    } else {
+      preview.style.display = "none";
+    }
+  }
+
+  updatePrintSelectedCount();
+}
+
+function executeSongbookPrint() {
+  printSongbook(sbPrintScope);
 }
 
 function hasRealLyrics(text, script) {
@@ -3346,7 +3426,7 @@ function printSongbook(mode = "all") {
   const sheet = document.getElementById("print-backup-sheet");
   if (!sheet) return window.print();
 
-  const langChoice = document.getElementById("sb-print-lang")?.value || "both-sep";
+  const langChoice = sbPrintLang || "both-sep";
   const langLabel =
     langChoice === "ml"
       ? "Malayalam"
@@ -3354,7 +3434,7 @@ function printSongbook(mode = "all") {
       ? "English / Manglish"
       : "Malayalam & English";
 
-  const sizeChoice = document.getElementById("sb-print-size")?.value || "standard";
+  const sizeChoice = sbPrintSize || "standard";
   const sizeClass = sizeChoice === "12pt" ? "sb-size-12" : sizeChoice === "large" ? "sb-size-large" : "";
   const sizeLabel = sizeChoice === "12pt" ? "12pt Print" : sizeChoice === "large" ? "Large Print (14pt)" : "";
 
