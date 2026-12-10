@@ -299,9 +299,15 @@ window.CarolSongbook = (function () {
       .split(/\r?\n/)
       .map((line) => {
         let cleaned = line.replace(/[ \t]+$/g, "").replace(/^[ \t]+(?=\S)/g, "");
-        // Heal stray spaces / NBSP / zero-width spaces before Malayalam combining vowel/virama/anusvara marks (prevents dotted-circle ◌)
+        // Heal broken Malayalam combining marks across ALL wards (prevents dotted-circle ◌):
+        // 1. Musical elongation dots/dashes inside a syllable: "ക ...... ാത്തിരുന്നു" -> "കാ......ത്തിരുന്നു"
+        // 2. Stray spaces / NBSP / zero-width spaces before vowel/virama/anusvara marks: "ക ാതോരം" -> "കാതോരം"
+        // 3. Duplicate identical combining marks: "കാാ" -> "കാ"
+        // 4. Normalize NFC so decomposed െ+ാ -> ൊ and േ+ാ -> ോ cleanly
         cleaned = cleaned
-          .replace(/([\u0D05-\u0D3A\u0D3E-\u0D4D])[ \t\u00A0\u200B\uFEFF]+([\u0D02\u0D03\u0D3E-\u0D4D\u0D57])/g, "$1$2")
+          .replace(/([\u0D05-\u0D3A\u0D3E-\u0D4D])[ \t\u00A0\u200B\uFEFF]*([.\u2026\-–—~]+)[ \t\u00A0\u200B\uFEFF]*([\u0D02\u0D03\u0D3E-\u0D4D\u0D57]+)/g, "$1$3$2")
+          .replace(/([\u0D05-\u0D3A\u0D3E-\u0D4D])[ \t\u00A0\u200B\uFEFF]+([\u0D02\u0D03\u0D3E-\u0D4D\u0D57]+)/g, "$1$2")
+          .replace(/([\u0D02\u0D03\u0D3E-\u0D4D\u0D57])\1+/g, "$1")
           .normalize("NFC");
         // Remove unbracketed singer cues: start-of-line "F :", "M :", "A :" or inline Malayalam-glued "ഹല്ലേലുയാF :"
         cleaned = cleaned
