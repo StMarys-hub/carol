@@ -2923,6 +2923,21 @@ function normalizeLyricsFingerprint(raw) {
     .slice(0, 80);
 }
 
+function removeSessionSongByMatch(title, idOrReplacesId) {
+  const list = getSessionSongs();
+  const key = String(title || "").trim().toLowerCase();
+  const filtered = list.filter((s) => {
+    if (idOrReplacesId && (s.id === idOrReplacesId || s.replacesId === idOrReplacesId)) return false;
+    if (key && String(s.title || "").trim().toLowerCase() === key) return false;
+    return true;
+  });
+  if (filtered.length !== list.length) {
+    try {
+      sessionStorage.setItem(keySessionSongs(activeWardId), JSON.stringify(filtered));
+    } catch (e) {}
+  }
+}
+
 function getCombinedSongs() {
   const rawDbSongs = (wardPayload && wardPayload.ward_songs) || [];
   const dbHiddenIds = getDbHiddenBuiltinIds();
@@ -2935,12 +2950,20 @@ function getCombinedSongs() {
     hiddenIds = JSON.parse(localStorage.getItem(keyHiddenBuiltins(activeWardId)) || "[]");
   } catch (e) {}
 
-  // Drop session songs that have already been approved into dbSongs
+  // Drop session songs that have already been approved into dbSongs (matching title + lyrics, or non-edited title match)
   const dbTitles = new Set(dbSongs.map((s) => (s.title || "").trim().toLowerCase()));
+  const dbTitleLyricsPairs = new Set(
+    dbSongs.map((s) => `${(s.title || "").trim().toLowerCase()}||${normalizeLyricsFingerprint(s.lyrics)}`)
+  );
   const dbLyricsKeys = new Set(
     dbSongs.map((s) => normalizeLyricsFingerprint(s.lyrics)).filter((k) => k.length >= 20)
   );
-  const activeSession = sessionSongs.filter((s) => !dbTitles.has((s.title || "").trim().toLowerCase()) || s.sessionEdited);
+  const activeSession = sessionSongs.filter((s) => {
+    const tKey = (s.title || "").trim().toLowerCase();
+    const pairKey = `${tKey}||${normalizeLyricsFingerprint(s.lyrics)}`;
+    if (dbTitleLyricsPairs.has(pairKey)) return false;
+    return !dbTitles.has(tKey) || s.sessionEdited;
+  });
   const sessionTitles = new Set(activeSession.map((s) => (s.title || "").trim().toLowerCase()));
   const sessionReplaces = new Set(activeSession.map((s) => s.replacesId).filter(Boolean));
 
@@ -4140,17 +4163,19 @@ async function saveNewSong() {
             const localSongs = JSON.parse(localStorage.getItem(keyLocalSongs(activeWardId)) || "[]").filter((s) => s.id !== editId);
             localStorage.setItem(keyLocalSongs(activeWardId), JSON.stringify(localSongs));
           } catch (e) {}
-        } else if (editId) {
+        } else if (editId && !editId.startsWith("session-song-")) {
           await sbClient.rpc("admin_delete_song", {
             p_ward_id: activeWardId,
             p_admin_code: adminSession.code,
             p_song_id: editId
           });
         }
+        removeSessionSongByMatch(title, editId);
         await syncActiveWardOnline(true);
         if (realtimeChannel) {
           realtimeChannel.send({ type: "broadcast", event: "songs_updated", payload: { ward_id: activeWardId } });
         }
+        await loadPendingSongs();
         const all = getCombinedSongs();
         const newIdx = all.findIndex((s) => s.title === title);
         window.CarolSongbook.setActiveIdx(newIdx !== -1 ? newIdx : all.length - 1);
@@ -4338,16 +4363,24 @@ async function loadPendingSongs() {
     return;
   }
 
-  const { data, error } = await sbClient.rpc("admin_list_pending_songs", {
-    p_ward_id: activeWardId,
-    p_admin_code: adminSession.code
-  });
-  if (error || !data || !data.ok) {
-    panel.style.display = "none";
-    return;
-  }
+  let dbPending = [];
+  try {
+    const { data, error } = await sbClient.rpc("admin_list_pending_songs", {
+      p_ward_id: activeWardId,
+      p_admin_code: adminSession.code
+    });
+    if (!error && data && data.ok) {
+      dbPending = (data.pending_songs || []).map((s) => ({ ...s, _source: "db" }));
+    }
+  } catch (e) {}
 
-  const list = data.pending_songs || [];
+  // Also include local sessionPending songs (e.g. edits/adds made before unlocking Coordinator mode or without migration 007)
+  const dbPendingTitles = new Set(dbPending.map((s) => String(s.title || "").trim().toLowerCase()));
+  const sessionPendingList = getSessionSongs()
+    .filter((s) => s && s.sessionPending && !dbPendingTitles.has(String(s.title || "").trim().toLowerCase()))
+    .map((s) => ({ ...s, _source: "session" }));
+
+  const list = [...dbPending, ...sessionPendingList];
   cachedPendingSongs = list;
   if (!list.length) {
     panel.style.display = "none";
@@ -4361,13 +4394,13 @@ async function loadPendingSongs() {
       (s, idx) => `
       <div class="admin-item-row">
         <div class="admin-item-main">
-          <div class="admin-item-name">🎵 ${escapeHtml(s.title)} ${s.karaoke_audio_url ? "🎧" : ""}</div>
-          <div class="admin-item-sub">By ${escapeHtml(s.submitted_by || "Ward Member")} • ${escapeHtml((s.lyrics || "").slice(0, 75))}...</div>
+          <div class="admin-item-name">🎵 ${escapeHtml(s.title)} ${s.karaoke_audio_url ? "🎧" : ""}${s._source === "session" ? ` <span style="font-size:0.7rem;color:var(--accent-gold);">(Unsynced Draft)</span>` : ""}</div>
+          <div class="admin-item-sub">By ${escapeHtml(s.submitted_by || (s._source === "session" ? "This Device" : "Ward Member"))} • ${escapeHtml((s.lyrics || "").slice(0, 75))}...</div>
         </div>
         <div class="admin-item-btns">
           <button class="mini-btn" onclick="previewPendingSong(${idx})">👁️ Preview</button>
-          <button class="mini-btn mint" onclick="approveOrRejectSong('${s.id}', true, '${escapeJs(s.title)}')">✅ Approve</button>
-          <button class="mini-btn danger" onclick="approveOrRejectSong('${s.id}', false, '${escapeJs(s.title)}')">❌ Reject</button>
+          <button class="mini-btn mint" onclick="approveOrRejectSong(${idx}, true)">✅ Approve</button>
+          <button class="mini-btn danger" onclick="approveOrRejectSong(${idx}, false)">❌ Reject</button>
         </div>
       </div>
     `
@@ -4385,21 +4418,80 @@ function previewPendingSong(idx) {
   showToast(`Previewing "${s.title}" below`);
 }
 
-async function approveOrRejectSong(songId, approve, title) {
-  const { data } = await sbClient.rpc("admin_approve_song", {
-    p_ward_id: activeWardId,
-    p_admin_code: adminSession.code,
-    p_song_id: songId,
-    p_approve: approve
-  });
-  if (data && data.ok) {
+async function approveOrRejectSong(idx, approve) {
+  const s = cachedPendingSongs[idx];
+  if (!s) return;
+  const title = s.title || "Song";
+
+  if (s._source === "session") {
+    if (approve) {
+      const { data } = await sbClient.rpc("admin_save_song", {
+        p_ward_id: activeWardId,
+        p_admin_code: adminSession.code,
+        p_song: {
+          title: s.title,
+          lang: s.lang || "Custom",
+          lyrics: s.lyrics || "",
+          karaoke_audio_url: s.karaoke_audio_url || "",
+          source_url: s.source_url || ""
+        }
+      });
+      if (!(data && data.ok)) {
+        return showToast(`Approve failed: ${(data && data.error) || "Error"}`);
+      }
+      if (s.replacesId && String(s.replacesId).startsWith("builtin-")) {
+        const dbHidden = getDbHiddenBuiltinIds();
+        if (!dbHidden.has(s.replacesId)) {
+          await sbClient.rpc("admin_save_song", {
+            p_ward_id: activeWardId,
+            p_admin_code: adminSession.code,
+            p_song: {
+              title: s.replacesId,
+              lang: HIDDEN_BUILTIN_LANG,
+              lyrics: `Replaced built-in song: ${s.replacesId} -> ${title}`,
+              karaoke_audio_url: "",
+              source_url: ""
+            }
+          });
+        }
+      } else if (s.replacesId && !String(s.replacesId).startsWith("local-") && !String(s.replacesId).startsWith("session-song-")) {
+        await sbClient.rpc("admin_delete_song", {
+          p_ward_id: activeWardId,
+          p_admin_code: adminSession.code,
+          p_song_id: s.replacesId
+        });
+      }
+    }
+    removeSessionSongByMatch(s.title, s.id);
     await syncActiveWardOnline(true);
     await loadPendingSongs();
     renderCurrentSongbook();
+    renderAdminWardSongs();
+    if (approve && realtimeChannel) {
+      realtimeChannel.send({ type: "broadcast", event: "songs_updated", payload: { ward_id: activeWardId } });
+    }
+    showToast(approve ? `✅ Approved "${title}" — synced to all ward members!` : `Removed draft "${title}"`);
+    return;
+  }
+
+  const { data } = await sbClient.rpc("admin_approve_song", {
+    p_ward_id: activeWardId,
+    p_admin_code: adminSession.code,
+    p_song_id: s.id,
+    p_approve: approve
+  });
+  if (data && data.ok) {
+    removeSessionSongByMatch(title, s.id);
+    await syncActiveWardOnline(true);
+    await loadPendingSongs();
+    renderCurrentSongbook();
+    renderAdminWardSongs();
     if (approve && realtimeChannel) {
       realtimeChannel.send({ type: "broadcast", event: "songs_updated", payload: { ward_id: activeWardId } });
     }
     showToast(approve ? `✅ Approved "${title}" — synced to all ward members!` : `Rejected "${title}"`);
+  } else {
+    showToast(`Action failed: ${(data && data.error) || "Error"}`);
   }
 }
 
