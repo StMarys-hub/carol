@@ -334,32 +334,36 @@ window.CarolSongbook = (function () {
       .trim();
   }
 
-  function matchesSongSearch(song, origIdx, rawQuery) {
+  function getSongSearchMatch(song, origIdx, rawQuery) {
     const q = String(rawQuery || "").trim().toLowerCase();
-    if (!q) return true;
+    if (!q) return { matched: true, inLyricsOnly: false };
     const numStr = String(origIdx + 1);
     const qNum = q.replace(/^#/, "");
-    if (/^\d+$/.test(qNum) && numStr === qNum) return true;
+    if (/^\d+$/.test(qNum) && numStr === qNum) return { matched: true, inLyricsOnly: false };
     const title = String(song.title || "").toLowerCase();
-    if (title.includes(q)) return true;
+    if (title.includes(q)) return { matched: true, inLyricsOnly: false };
     const lyrics = cleanLyrics(song.lyrics || "").toLowerCase();
-    return lyrics.includes(q);
+    if (lyrics.includes(q)) return { matched: true, inLyricsOnly: true };
+    return { matched: false, inLyricsOnly: false };
   }
 
   function toggleSearch() {
     searchOpen = !searchOpen;
-    const bar = document.getElementById("song-search-bar");
+    const wrap = document.getElementById("song-search-wrap");
     const btn = document.getElementById("btn-song-search");
     const input = document.getElementById("song-search-input");
-    if (bar) bar.style.display = searchOpen ? "flex" : "none";
+    if (wrap) wrap.style.display = searchOpen ? "block" : "none";
     if (btn) {
       btn.classList.toggle("search-active", searchOpen);
       btn.setAttribute("aria-expanded", searchOpen ? "true" : "false");
     }
-    if (searchOpen && input) {
-      input.value = searchQuery;
-      setTimeout(() => input.focus(), 30);
-    } else if (!searchOpen && searchQuery) {
+    if (searchOpen) {
+      if (input) {
+        input.value = searchQuery;
+        setTimeout(() => input.focus(), 30);
+      }
+      if (lastSongsList.length) render(lastSongsList, lastIsAdmin);
+    } else if (searchQuery) {
       searchQuery = "";
       if (input) input.value = "";
       render(lastSongsList, lastIsAdmin);
@@ -371,15 +375,28 @@ window.CarolSongbook = (function () {
     render(lastSongsList, lastIsAdmin);
   }
 
+  function pickFromSearch(idx) {
+    const input = document.getElementById("song-search-input");
+    if (input) input.blur();
+    clearSearch(true);
+    select(idx);
+    setTimeout(() => {
+      const activeTab = document.querySelector("#song-tabs .song-tab.active");
+      if (activeTab && activeTab.scrollIntoView) {
+        activeTab.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      }
+    }, 30);
+  }
+
   function clearSearch(closeBar = false) {
     searchQuery = "";
     const input = document.getElementById("song-search-input");
     if (input) input.value = "";
     if (closeBar) {
       searchOpen = false;
-      const bar = document.getElementById("song-search-bar");
+      const wrap = document.getElementById("song-search-wrap");
       const btn = document.getElementById("btn-song-search");
-      if (bar) bar.style.display = "none";
+      if (wrap) wrap.style.display = "none";
       if (btn) {
         btn.classList.remove("search-active");
         btn.setAttribute("aria-expanded", "false");
@@ -395,11 +412,9 @@ window.CarolSongbook = (function () {
     }
     if (ev.key === "Enter") {
       ev.preventDefault();
-      const firstMatchIdx = lastSongsList.findIndex((s, i) => matchesSongSearch(s, i, searchQuery));
+      const firstMatchIdx = lastSongsList.findIndex((s, i) => getSongSearchMatch(s, i, searchQuery).matched);
       if (firstMatchIdx !== -1) {
-        select(firstMatchIdx);
-        const input = document.getElementById("song-search-input");
-        if (input) input.blur();
+        pickFromSearch(firstMatchIdx);
       }
     }
   }
@@ -411,6 +426,7 @@ window.CarolSongbook = (function () {
     if (activeIdx >= list.length) activeIdx = 0;
 
     const tabsEl = document.getElementById("song-tabs");
+    const dropEl = document.getElementById("song-search-dropdown");
     const boxEl = document.getElementById("song-lyrics-box");
     const editBtn = document.getElementById("btn-edit-song");
     const delBtn = document.getElementById("btn-delete-song");
@@ -419,11 +435,25 @@ window.CarolSongbook = (function () {
 
     const q = searchQuery.trim();
     const matched = list
-      .map((s, idx) => ({ s, idx }))
-      .filter(({ s, idx }) => matchesSongSearch(s, idx, q));
+      .map((s, idx) => {
+        const m = getSongSearchMatch(s, idx, q);
+        return m.matched ? { s, idx, inLyricsOnly: m.inLyricsOnly } : null;
+      })
+      .filter(Boolean);
 
     if (countEl) {
-      countEl.textContent = q ? `${matched.length}/${list.length}` : "";
+      countEl.textContent = q ? `${matched.length}/${list.length}` : `${list.length} songs`;
+    }
+
+    if (dropEl && searchOpen) {
+      dropEl.innerHTML = matched.length
+        ? matched
+            .map(
+              ({ s, idx, inLyricsOnly }) =>
+                `<button type="button" class="song-drop-pill ${idx === activeIdx ? "active" : ""}" role="option" aria-selected="${idx === activeIdx ? "true" : "false"}" onclick="CarolSongbook.pickFromSearch(${idx})"><span class="song-drop-num">#${idx + 1}</span><span class="song-drop-title">${window.escapeHtml(s.title)}${s.karaoke_audio_url ? " 🎵" : ""}</span>${inLyricsOnly ? `<span class="song-match-tag">lyrics</span>` : ""}</button>`
+            )
+            .join("")
+        : `<span class="song-search-empty">No songs match "${window.escapeHtml(q)}"</span>`;
     }
 
     if (tabsEl) {
@@ -595,6 +625,7 @@ window.CarolSongbook = (function () {
     adjustFont,
     toggleSearch,
     setSearch,
+    pickFromSearch,
     clearSearch,
     onSearchKeydown,
     stopAudio,

@@ -1616,16 +1616,105 @@ html.light-theme .metric-chip-group { color: #B45309; }
   color: var(--accent-gold);
   background: rgba(245, 197, 66, 0.14);
 }
+.song-search-wrap {
+  position: relative;
+  margin-bottom: 8px;
+  z-index: 30;
+}
 .song-search-bar {
   display: flex;
   align-items: center;
   gap: 7px;
   padding: 5px 8px 5px 11px;
-  margin-bottom: 8px;
   border-radius: 99px;
   background: var(--bg-input);
   border: 1.5px solid var(--accent-gold);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+}
+.song-search-dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 5px);
+  z-index: 35;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 9px;
+  max-height: min(225px, 38vh);
+  overflow-y: auto;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1.5px solid rgba(245, 197, 66, 0.55);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+html.light-theme .song-search-dropdown {
+  background: #FFFFFF;
+  border-color: rgba(180, 83, 9, 0.4);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+}
+.song-drop-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: 99px;
+  background: var(--bg-surface-elevated);
+  border: 1.2px solid var(--border-strong);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease, transform 0.08s ease;
+}
+.song-drop-pill:active {
+  transform: scale(0.97);
+}
+.song-drop-pill:hover {
+  border-color: var(--accent-gold);
+}
+.song-drop-pill.active {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: #000000;
+}
+.song-drop-num {
+  color: var(--accent-gold);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.song-drop-pill.active .song-drop-num {
+  color: #000000;
+}
+html.light-theme .song-drop-num {
+  color: #B45309;
+}
+.song-drop-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.song-match-tag {
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: rgba(16, 185, 129, 0.16);
+  color: var(--accent-mint);
+  flex-shrink: 0;
+}
+.song-drop-pill.active .song-match-tag {
+  background: rgba(0, 0, 0, 0.16);
+  color: #000000;
+}
+html.light-theme .song-match-tag {
+  background: rgba(6, 95, 70, 0.12);
+  color: #065F46;
 }
 html.light-theme .song-search-bar {
   border-color: #B45309;
