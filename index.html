@@ -25,7 +25,7 @@
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=76" />
+  <link rel="stylesheet" href="./styles.css?v=77" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -374,7 +374,10 @@
     <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Carol Songbook">
       <div class="modal-header">
         <h2>🎵 Carol Songbook</h2>
-        <button class="close-btn" onclick="closeSongbookModal()">✕ Close</button>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <button type="button" class="icon-btn" onclick="openSongbookHelpModal()" title="Songbook Help" aria-label="Songbook Help">?</button>
+          <button class="close-btn" onclick="closeSongbookModal()">✕ Close</button>
+        </div>
       </div>
 
       <div class="song-toolbar">
@@ -595,87 +598,84 @@
 
       <!-- Unlocked Unified 4-Tab Settings & Admin Hub -->
       <div id="admin-portal-body" style="display: none;">
-        <div class="admin-tabs">
-          <button class="admin-tab active" onclick="switchAdminTab('houses', this)">🏠 Houses &amp; Route</button>
-          <button class="admin-tab" onclick="switchAdminTab('seasons', this)">📅 Years &amp; Days</button>
-          <button class="admin-tab" onclick="switchAdminTab('security', this)">🔑 PINs &amp; Alerts</button>
-          <button class="admin-tab" onclick="switchAdminTab('app', this)">⚙️ App Prefs</button>
+        <div class="admin-tabs admin-tabs-4col" role="tablist" aria-label="Settings and Admin Sections">
+          <button type="button" class="admin-tab active" role="tab" onclick="switchAdminTab('houses', this)"><span class="admin-tab-ico">🗺️</span><span class="admin-tab-lbl">Route &amp; Stops</span></button>
+          <button type="button" class="admin-tab" role="tab" onclick="switchAdminTab('seasons', this)"><span class="admin-tab-ico">📅</span><span class="admin-tab-lbl">Schedule &amp; Ward</span></button>
+          <button type="button" class="admin-tab" role="tab" onclick="switchAdminTab('security', this)"><span class="admin-tab-ico">📣</span><span class="admin-tab-lbl">Share &amp; Security</span></button>
+          <button type="button" class="admin-tab" role="tab" onclick="switchAdminTab('app', this)"><span class="admin-tab-ico">📱</span><span class="admin-tab-lbl">My Device</span></button>
         </div>
 
-        <!-- TAB 1: Houses, Auto-Sort Route & Simple Paste Importer -->
+        <!-- TAB 1: Route & Stops (Manage Houses + Collapsible Bulk Import + Separated Danger Zone) -->
         <div id="admin-pane-houses" class="admin-pane active">
           <div class="admin-card">
             <div class="admin-card-title">
-              <span>🏠 Manage Houses</span>
+              <span>🗺️ Manage Route &amp; Stops</span>
               <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                <button class="mini-btn gold" onclick="runConstrainedOptimizer()">⚡ Auto-Sort Best Route</button>
-                <button class="mini-btn mint" onclick="saveOptimizedOrder()">💾 Save Order</button>
-                <button class="mini-btn danger" onclick="resetDayCheckIns()">🔄 Reset Check-Ins</button>
-                <button class="mini-btn danger" onclick="clearAllHousesInSelectedDay()">🗑️ Clear All Houses</button>
+                <button type="button" class="mini-btn gold" onclick="runConstrainedOptimizer()">⚡ Auto-Sort</button>
+                <button type="button" class="mini-btn mint" onclick="saveOptimizedOrder()">💾 Save Order</button>
               </div>
             </div>
             <div class="form-group" style="margin-bottom: 10px;">
               <select id="opt-day-select" onchange="renderOptimizerList()" aria-label="Select Carol Day"></select>
             </div>
             <div id="opt-list"></div>
+            <div class="admin-danger-bar">
+              <span class="admin-danger-label">⚠️ Reset / Danger</span>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <button type="button" class="mini-btn danger" onclick="resetDayCheckIns()">🔄 Reset Check-Ins</button>
+                <button type="button" class="mini-btn danger" onclick="clearAllHousesInSelectedDay()">🗑️ Clear All Houses</button>
+              </div>
+            </div>
           </div>
 
-          <div class="admin-card">
-            <div class="admin-card-title">
-              <span>📥 Paste / Bulk Edit Houses</span>
-              <div style="display: flex; gap: 5px; flex-wrap: wrap;">
-                <button class="mini-btn" onclick="backfillSelectedDayIntoImporter(true, true)">📋 Load Day</button>
-                <button class="mini-btn" onclick="clearBulkImporter()">🧹 Clear</button>
-                <button class="mini-btn" onclick="openFormatHelpModal()">? Format</button>
+          <div class="admin-card admin-collapsible-card">
+            <button type="button" class="admin-collapse-head" onclick="toggleAdminCollapse('adm-collapse-import', this)" aria-expanded="false">
+              <span>📥 Bulk Import / Paste Houses</span>
+              <span class="admin-collapse-arrow">▸</span>
+            </button>
+            <div id="adm-collapse-import" class="admin-collapse-body" style="display: none;">
+              <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px;">
+                <button type="button" class="mini-btn" onclick="backfillSelectedDayIntoImporter(true, true)">📋 Load Current Day</button>
+                <button type="button" class="mini-btn" onclick="clearBulkImporter()">🧹 Clear</button>
+                <button type="button" class="mini-btn" onclick="openFormatHelpModal()">? Format Guide</button>
               </div>
-            </div>
-            <div class="form-row">
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="imp-default-day">Default Day (if not in text)</label>
+                  <select id="imp-default-day" onchange="backfillSelectedDayIntoImporter(false, true)"></select>
+                </div>
+                <div class="form-group" style="display: flex; align-items: flex-end;">
+                  <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 0.82rem;">
+                    <input type="checkbox" id="imp-replace-day" style="width: auto;" />
+                    Replace existing houses in those day(s)
+                  </label>
+                </div>
+              </div>
               <div class="form-group">
-                <label for="imp-default-day">Default Day (if not in text)</label>
-                <select id="imp-default-day" onchange="backfillSelectedDayIntoImporter(false, true)"></select>
+                <textarea id="imp-textarea" placeholder="Paste list from Excel, Sheets, or WhatsApp:&#10;Family Name | Full Address | Day 1 | End"></textarea>
               </div>
-              <div class="form-group" style="display: flex; align-items: flex-end;">
-                <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 0.82rem;">
-                  <input type="checkbox" id="imp-replace-day" style="width: auto;" />
-                  Replace existing houses in those day(s)
-                </label>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn-full btn-secondary" onclick="previewBulkImport()">1. Preview List</button>
+                <button type="button" id="btn-geocode-save-import" class="btn-full btn-save" onclick="geocodeAndSaveImport()" disabled>2. Save Houses</button>
               </div>
+              <div id="imp-status" class="helper-text" style="color: var(--accent-sky);"></div>
+              <div id="imp-preview-wrap" class="preview-table-wrap" style="display: none;"></div>
             </div>
-            <div class="form-group">
-              <textarea id="imp-textarea" placeholder="Paste list from Excel, Sheets, or WhatsApp:&#10;Family Name | Full Address | Day 1 | End"></textarea>
-            </div>
-            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-              <button class="btn-full btn-secondary" onclick="previewBulkImport()">1. Preview List</button>
-              <button id="btn-geocode-save-import" class="btn-full btn-save" onclick="geocodeAndSaveImport()" disabled>2. Save Houses</button>
-            </div>
-            <div id="imp-status" class="helper-text" style="color: var(--accent-sky);"></div>
-            <div id="imp-preview-wrap" class="preview-table-wrap" style="display: none;"></div>
           </div>
         </div>
 
-        <!-- TAB 2: Years (Edit/Delete/Clone) & Carol Days (Edit/Delete/Add) & Ward Info -->
+        <!-- TAB 2: Schedule & Ward (Carol Days + Ward Timing & Info + Collapsible Season Years) -->
         <div id="admin-pane-seasons" class="admin-pane">
           <div class="admin-card">
             <div class="admin-card-title">
-              <span>📆 Season Years</span>
-              <div style="display: flex; gap: 6px; align-items: center;">
-                <input type="number" id="adm-new-year" value="2027" min="2024" max="2040" style="width: 84px; padding: 5px 8px; font-size: 0.84rem;" />
-                <button class="mini-btn mint" onclick="createNewSeason()">+ Add Year</button>
-              </div>
-            </div>
-            <div id="admin-seasons-list"></div>
-          </div>
-
-          <div class="admin-card">
-            <div class="admin-card-title">
               <span>📅 Carol Days (Active Year)</span>
-              <button class="mini-btn mint" onclick="promptAddNewDay()">+ Add Day</button>
+              <button type="button" class="mini-btn mint" onclick="promptAddNewDay()">+ Add Day</button>
             </div>
             <div id="admin-days-list"></div>
           </div>
 
           <div class="admin-card">
-            <div class="admin-card-title"><span>⚙️ Ward Defaults</span></div>
+            <div class="admin-card-title"><span>⚙️ Ward Timing &amp; Info</span></div>
             <div class="form-row">
               <div class="form-group">
                 <label for="adm-visit-mins">Mins / House</label>
@@ -702,30 +702,44 @@
                 <input type="text" id="adm-banner" placeholder="Optional announcement banner" />
               </div>
             </div>
-            <button class="btn-full btn-save" onclick="saveAdminWardSettings()">💾 Save Ward Info</button>
+            <button type="button" class="btn-full btn-save" onclick="saveAdminWardSettings()">💾 Save Ward Info</button>
+          </div>
+
+          <div class="admin-card admin-collapsible-card">
+            <button type="button" class="admin-collapse-head" onclick="toggleAdminCollapse('adm-collapse-years', this)" aria-expanded="false">
+              <span>📆 Season Years (Yearly Setup &amp; Clone)</span>
+              <span class="admin-collapse-arrow">▸</span>
+            </button>
+            <div id="adm-collapse-years" class="admin-collapse-body" style="display: none;">
+              <div style="display: flex; gap: 6px; align-items: center; margin-bottom: 10px;">
+                <input type="number" id="adm-new-year" value="2027" min="2024" max="2040" style="width: 90px; padding: 6px 8px; font-size: 0.86rem;" />
+                <button type="button" class="mini-btn mint" onclick="createNewSeason()">+ Add Year</button>
+              </div>
+              <div id="admin-seasons-list"></div>
+            </div>
           </div>
         </div>
 
-        <!-- TAB 3: PINs & Alerts -->
+        <!-- TAB 3: Share & Security (Live Broadcast + WhatsApp Invites & Ward PIN + Coordinator PIN) -->
         <div id="admin-pane-security" class="admin-pane">
           <div class="admin-card">
             <div class="admin-card-title"><span>📢 Live Broadcast Alert</span></div>
             <p class="helper-text" style="margin-bottom: 10px;">Send an instant popup announcement to all connected carolers in this ward.</p>
-            <button class="btn-full btn-gold" onclick="closeModal('admin-modal'); openBroadcastModal();">📢 Open Broadcast Popup</button>
+            <button type="button" class="btn-full btn-gold" onclick="closeModal('admin-modal'); openBroadcastModal();">📢 Open Broadcast Popup</button>
           </div>
 
           <div class="admin-card">
-            <div class="admin-card-title"><span>📲 Ward Access PIN &amp; WhatsApp Invite</span></div>
+            <div class="admin-card-title"><span>📲 WhatsApp Invites &amp; Ward PIN</span></div>
             <div class="form-group">
               <div style="display: flex; gap: 8px;">
                 <input type="text" id="sec-new-user-code" placeholder="New 4-digit PIN (e.g., 4829)" style="flex: 1;" />
-                <button class="btn-full btn-secondary" onclick="generateRandomPin()" style="flex: 0 0 auto; min-width: 110px;">🎲 Random</button>
+                <button type="button" class="btn-full btn-secondary" onclick="generateRandomPin()" style="flex: 0 0 auto; min-width: 110px;">🎲 Random</button>
               </div>
             </div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-              <button class="btn-full btn-gold" onclick="resetWardUserCode()">🔄 Save New PIN</button>
-              <button class="btn-full btn-save" onclick="copyWhatsAppWardInvite()">📲 Family Invite</button>
-              <button class="btn-full btn-secondary" onclick="copyWhatsAppCoordinatorInvite()">📋 Coordinator Invite</button>
+              <button type="button" class="btn-full btn-gold" onclick="resetWardUserCode()">🔄 Save New PIN</button>
+              <button type="button" class="btn-full btn-save" onclick="copyWhatsAppWardInvite()">📲 Family Invite</button>
+              <button type="button" class="btn-full btn-secondary" onclick="copyWhatsAppCoordinatorInvite()">📋 Coordinator Invite</button>
             </div>
           </div>
 
@@ -737,39 +751,56 @@
                 <button type="button" class="pw-eye-btn" onclick="togglePasswordVisibility('sec-new-admin-code', this)" title="Show / Hide PIN" aria-label="Show or hide new coordinator PIN">👁️</button>
               </div>
             </div>
-            <button class="btn-full btn-danger" onclick="rotateWardAdminCode()">Change Coordinator PIN</button>
+            <button type="button" class="btn-full btn-danger" onclick="rotateWardAdminCode()">Change Coordinator PIN</button>
           </div>
         </div>
 
-        <!-- TAB 4: Personal App Preferences & Role Lock -->
+        <!-- TAB 4: My Device (Instant 1-Tap Device Preferences & Session Lock) -->
         <div id="admin-pane-app" class="admin-pane">
           <div class="admin-card">
-            <div class="admin-card-title"><span>⚙️ App Preferences (This Device)</span></div>
-            <div class="form-row">
-              <div class="form-group">
-                <label for="adm-cfg-nav-app">Primary Maps App</label>
-                <select id="adm-cfg-nav-app">
-                  <option value="google">Google Maps (Default)</option>
-                  <option value="apple">Apple Maps</option>
-                  <option value="waze">Waze</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="adm-cfg-wakelock">Screen Wake Lock</label>
-                <select id="adm-cfg-wakelock">
-                  <option value="on">Auto Keep Awake (Recommended)</option>
-                  <option value="off">Off</option>
-                </select>
+            <div class="admin-card-title"><span>📱 My Device Preferences</span></div>
+            <input type="hidden" id="adm-cfg-nav-app" value="google" />
+            <input type="hidden" id="adm-cfg-wakelock" value="on" />
+
+            <div class="sb-opt-group">
+              <div class="sb-opt-label">Primary Maps App</div>
+              <div class="sb-seg-grid" role="radiogroup" aria-label="Primary Maps App">
+                <button type="button" class="sb-seg-btn active" data-adm-nav="google" onclick="setAdminNavPref('google')">
+                  <span class="sb-seg-main">🗺️ Google</span>
+                  <span class="sb-seg-sub">Default</span>
+                </button>
+                <button type="button" class="sb-seg-btn" data-adm-nav="apple" onclick="setAdminNavPref('apple')">
+                  <span class="sb-seg-main">🍎 Apple</span>
+                  <span class="sb-seg-sub">iOS Maps</span>
+                </button>
+                <button type="button" class="sb-seg-btn" data-adm-nav="waze" onclick="setAdminNavPref('waze')">
+                  <span class="sb-seg-main">🧭 Waze</span>
+                  <span class="sb-seg-sub">Live Traffic</span>
+                </button>
               </div>
             </div>
-            <button class="btn-full btn-save" onclick="saveAdminAppPrefs()">💾 Save App Preferences</button>
+
+            <div class="sb-opt-group" style="margin-bottom: 2px;">
+              <div class="sb-opt-label">Screen Wake Lock</div>
+              <div class="sb-seg-grid sb-seg-2col" role="radiogroup" aria-label="Screen Wake Lock">
+                <button type="button" class="sb-seg-btn active" data-adm-wake="on" onclick="setAdminWakePref('on')">
+                  <span class="sb-seg-main">☀️ Keep Awake</span>
+                  <span class="sb-seg-sub">Recommended</span>
+                </button>
+                <button type="button" class="sb-seg-btn" data-adm-wake="off" onclick="setAdminWakePref('off')">
+                  <span class="sb-seg-main">🌙 Off</span>
+                  <span class="sb-seg-sub">Normal sleep</span>
+                </button>
+              </div>
+            </div>
+            <div class="helper-text" style="margin-top: 6px;">Changes save instantly on this device.</div>
           </div>
 
           <div class="admin-card">
             <div class="admin-card-title"><span>🔒 Lock Role or Ward</span></div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-              <button class="btn-full btn-secondary" onclick="lockCoordinatorMode(true)">🔒 Lock Coordinator Mode</button>
-              <button class="btn-full btn-danger" onclick="lockCurrentWard()">🔒 Lock Ward</button>
+              <button type="button" class="btn-full btn-secondary" onclick="lockCoordinatorMode(true)">🔒 Lock Coordinator Mode</button>
+              <button type="button" class="btn-full btn-danger" onclick="lockCurrentWard()">🔒 Lock Ward</button>
             </div>
           </div>
         </div>
@@ -1107,9 +1138,9 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./supabase-config.js?v=76" charset="UTF-8"></script>
-  <script src="./optimizer.js?v=76" charset="UTF-8"></script>
-  <script src="./songbook.js?v=76" charset="UTF-8"></script>
-  <script src="./app.js?v=76" charset="UTF-8"></script>
+  <script src="./supabase-config.js?v=77" charset="UTF-8"></script>
+  <script src="./optimizer.js?v=77" charset="UTF-8"></script>
+  <script src="./songbook.js?v=77" charset="UTF-8"></script>
+  <script src="./app.js?v=77" charset="UTF-8"></script>
 </body>
 </html>

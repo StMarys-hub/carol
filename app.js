@@ -2568,24 +2568,45 @@ function openQuickHelpModal() {
   if (!titleEl || !bodyEl) return;
 
   if (isAdmin) {
-    titleEl.textContent = `🔐 Coordinator / Admin Guide (${CFG.WARDS[activeWardId].short})`;
+    titleEl.textContent = `🔐 Coordinator Guide (${CFG.WARDS[activeWardId].short})`;
     bodyEl.innerHTML = `
-      <div><strong style="color: var(--accent-gold);">1. Role Lock (🔓) &amp; Unified Settings (⚙️):</strong> Tap <strong>🔓</strong> to lock/unlock Coordinator Mode anytime. Once unlocked, tap <strong>⚙️</strong> for all configuration: <strong>🏠 Houses &amp; Route</strong>, <strong>📅 Years &amp; Days</strong>, <strong>🔑 PINs &amp; Alerts</strong>, and <strong>⚙️ App Prefs</strong>.</div>
-      <div><strong style="color: var(--accent-sky);">2. Live Check-Ins, Shift to Now &amp; Start Time:</strong> Tap <strong>✓ Arrived</strong> or <strong>⏱️ Shift to Now</strong> to sync the current stop to your exact clock time &amp; live traffic across all phones. To set or reset a day's default Start Time (e.g., <code>14:00</code> = 2:00 PM), go to <strong>⚙️ → 📅 Years &amp; Days → ✏️ Edit</strong>. Use <strong>⏭️ Skip / Revisit Later</strong> for absent families.</div>
-      <div><strong style="color: var(--accent-mint);">3. Route Map Planning, Print &amp; Bulk Edit:</strong> Inside <strong>🗺️ Route Map</strong> (or <strong>⛶ Full Screen</strong>), tap <strong>＋🏠</strong> to add &amp; auto-optimize a house, tap any pin to <strong>Reassign Day</strong> or <strong>🗑️ Delete</strong>, or tap <strong>🖨️</strong> to print Schedule + Route Map (2-page PDF). In <strong>⚙️ → Houses &amp; Route</strong>, use <strong>⚡ Auto-Sort</strong>, <strong>🔄 Reset Check-Ins</strong>, <strong>🗑️ Clear All Houses</strong>, or bulk edit the pre-filled day list.</div>
-      <div><strong style="color: var(--accent-purple);">4. Songbook Approvals, Karaoke &amp; Hymnal Print:</strong> Open <strong>🎵 Songbook</strong> to review <strong>🔔 Pending Song Approvals</strong>, attach YouTube/MP3 karaoke tracks, or tap <strong>🖨️</strong> to print a 2-column hymnal or 1-page song sheet (Malayalam, English, or Both separated).</div>
-      <div><strong style="color: var(--accent-crimson-soft);">5. PINs, Invites &amp; Live Alerts:</strong> Tap <strong>📢 Broadcast</strong> for instant popups, or open <strong>⚙️ → 🔑 PINs &amp; Alerts</strong> to update the Ward PIN, share <strong>📲 Family Invite</strong> / <strong>📋 Coordinator Invite</strong> via WhatsApp, or change the Coordinator PIN.</div>
+      <div><strong style="color: var(--accent-gold);">1. Role Lock (🔓) &amp; Settings Hub (⚙️):</strong> Tap <strong>🔓</strong> to lock/unlock Coordinator Mode anytime. Once unlocked, tap <strong>⚙️</strong> for 4 clean tabs: <strong>🗺️ Route &amp; Stops</strong>, <strong>📅 Schedule &amp; Ward</strong>, <strong>📣 Share &amp; Security</strong>, and <strong>📱 My Device</strong>.</div>
+      <div><strong style="color: var(--accent-sky);">2. Live Check-Ins, Timing &amp; Group Buffer:</strong> Tap <strong>✓ Arrived</strong> or <strong>⏱️ Shift to Now</strong> to sync live ETAs across every phone. Set Start Time per day, <strong>Mins / House</strong>, and <strong>Group Buffer</strong> (default <code>5m</code> get-down/get-in time between houses) in <strong>⚙️ → 📅 Schedule &amp; Ward</strong>. Use <strong>⏭️ Skip / Revisit Later</strong> for absent homes.</div>
+      <div><strong style="color: var(--accent-mint);">3. Route Map, Auto-Sort &amp; Bulk Import:</strong> In <strong>🗺️ Route Map</strong>, tap <strong>＋🏠</strong> to add a house, tap any pin to move/delete, or tap <strong>🖨️</strong> to print Schedule + Map. In <strong>⚙️ → 🗺️ Route &amp; Stops</strong>, tap <strong>⚡ Auto-Sort</strong> &amp; <strong>💾 Save Order</strong>, expand <strong>📥 Bulk Import</strong> to paste a list, or use the bottom <strong>⚠️ Danger</strong> bar to reset check-ins.</div>
+      <div><strong style="color: var(--accent-purple);">4. Songbook, Search, Colors &amp; Print Studio:</strong> Open <strong>🎵 Songbook</strong> (tap <strong>?</strong> inside for full Songbook help) to approve <strong>🔔 Pending Songs</strong>, organize songs with <strong>🎨 Color Groups</strong>, use <strong>🔍</strong> floating search pills, attach YouTube/MP3 karaoke, or print <strong>Compact / 12pt / 14pt Large Print</strong> &amp; <strong>✨ Pick &amp; Choose</strong> booklets.</div>
+      <div><strong style="color: var(--accent-crimson-soft);">5. Broadcasts, Invites &amp; Device Prefs:</strong> Open <strong>⚙️ → 📣 Share &amp; Security</strong> to send <strong>📢 Live Broadcast</strong> popups, share <strong>📲 Family / Coordinator WhatsApp Invites</strong>, or update PINs. Switch Maps app or Wake Lock in 1 tap under <strong>⚙️ → 📱 My Device</strong>.</div>
     `;
   } else {
     titleEl.textContent = "❓ How to Use St. Mary's Carol App";
     bodyEl.innerHTML = `
-      <div><strong style="color: var(--accent-sky);">1. Live ETA &amp; 1-Tap Navigation:</strong> Check the top card for the live stop, total expected duration beside <strong>Final ETA</strong>, and tap <strong>🧭 Navigate</strong> to open Google Maps (switch to Apple Maps or Waze in <strong>⚙️ Settings</strong>).</div>
-      <div><strong style="color: var(--accent-gold);">2. Find Your Home ETA:</strong> Type your family name or street in the <strong>🔍 Search</strong> bar to see when Santa &amp; the carol team will reach your home.</div>
-      <div><strong style="color: var(--accent-mint);">3. Live Route Map &amp; Print Backup:</strong> Expand <strong>🗺️ Route Map</strong> to track <strong>🎅 Santa</strong> at the current house, switch days, pinch-to-zoom, toggle <strong>mi</strong> / <strong>Aa</strong>, or tap <strong>🖨️</strong> to print or save a PDF backup.</div>
-      <div><strong style="color: var(--accent-purple);">4. Numbered Songbook, Karaoke &amp; Print:</strong> Tap <strong>🎵</strong> in the header for numbered Malayalam &amp; English lyrics, <code>A-/A+</code> sizing, audio-only karaoke, <strong>🖨️</strong> hymnal printing, and <strong>+ Add / ✏️ Edit</strong> songs.</div>
-      <div><strong style="color: var(--text-primary);">5. Easy Reading &amp; Offline Install:</strong> Toggle <strong>🌙 / ☀️</strong> Night/Snow themes or <strong>Aa+</strong> Large Print, and tap <strong>Install App</strong> at the bottom (with visual iPhone/iPad Safari guide) for offline carol-night reliability.</div>
+      <div><strong style="color: var(--accent-sky);">1. Live ETA &amp; 1-Tap Navigation:</strong> Check the top card for the live stop, <strong>Final ETA</strong> (with total time), and <strong>🏠 per-house</strong> + <strong>👥 group buffer</strong> pills. Tap <strong>🧭 Navigate</strong> to open Google Maps (switch to Apple Maps or Waze in <strong>⚙️ Settings</strong>).</div>
+      <div><strong style="color: var(--accent-gold);">2. Find Your Home ETA:</strong> Type your family name or street in the <strong>🔍 Search</strong> bar to jump straight to your home's arrival time.</div>
+      <div><strong style="color: var(--accent-mint);">3. Live Route Map &amp; Print Backup:</strong> Expand <strong>🗺️ Route Map</strong> to follow <strong>🎅 Santa</strong> live, switch carol days, pinch-to-zoom, or tap <strong>🖨️</strong> to print or save a PDF backup.</div>
+      <div><strong style="color: var(--accent-purple);">4. Songbook, Search, Karaoke &amp; Print:</strong> Tap <strong>🎵</strong> in the header for numbered Malayalam &amp; English songs, <strong>🔍</strong> quick search &amp; color filter pills, <code>A-/A+</code> sizing, audio-only karaoke, <strong>🖨️</strong> printing (<strong>Compact / 12pt / 14pt Large Print</strong> &amp; <strong>✨ Pick &amp; Choose</strong>), and <strong>+ Add / ✏️ Edit</strong>.</div>
+      <div><strong style="color: var(--text-primary);">5. Easy Reading &amp; Offline App:</strong> Switch <strong>🌙 / ☀️</strong> Night/Snow themes or <strong>Aa+</strong> Large Print, and tap <strong>Install App</strong> at the bottom so everything works even with weak outdoor signal.</div>
     `;
   }
+  document.getElementById("quick-help-modal").classList.add("open");
+}
+
+function openSongbookHelpModal() {
+  const isAdmin = adminSession.unlocked && adminSession.wardId === activeWardId;
+  const titleEl = document.getElementById("quick-help-title");
+  const bodyEl = document.getElementById("quick-help-body");
+  if (!titleEl || !bodyEl) return;
+
+  titleEl.textContent = "🎵 Carol Songbook Help";
+  bodyEl.innerHTML = `
+    <div><strong style="color: var(--accent-gold);">1. Quick Search &amp; Color Filter (🔍):</strong> Tap <strong>🔍</strong> in the toolbar to open the floating song pills menu. Type a <strong>song #</strong> (e.g. <code>5</code>), <strong>title</strong>, or any word from <strong>Malayalam / English lyrics</strong> — or tap a <strong>color chip</strong> to view just that group. Tap any pill to jump straight to that song.</div>
+    <div><strong style="color: var(--accent-sky);">2. Easy Reading &amp; Karaoke Audio (A-/A+):</strong> Tap <strong>A- / A+</strong> to resize lyrics comfortably. Songs with <strong>🎵</strong> automatically show an audio-only Karaoke play bar at the top (no video distractions).</div>
+    <div><strong style="color: var(--accent-mint);">3. 1-Tap Print Studio (🖨️):</strong> Choose <strong>📖 All Songs</strong>, <strong>📄 This Song</strong> (1-page sheet), or <strong>✨ Pick &amp; Choose</strong> (custom checklist). Pick <strong>🌐 Both (ML + EN)</strong>, <strong>മലയാളം</strong>, or <strong>English</strong>, and choose <strong>Compact</strong>, <strong>12pt</strong>, or <strong>14pt Large Print</strong> for easy reading.</div>
+    <div><strong style="color: var(--accent-purple);">4. Add / Edit Songs &amp; Color Groups (+ Add / ✏️ Edit):</strong> Change a title, assign a <strong>🎨 Color Group</strong>, or tap <strong>✨ Clean</strong> above the lyrics box to auto-fix Malayalam spacing/dotted circles. Expand <strong>🔗 Import URL &amp; 🎵 Karaoke</strong> to fetch from a lyrics link or attach a YouTube/MP3 track.</div>
+    ${
+      isAdmin
+        ? `<div><strong style="color: var(--accent-crimson-soft);">5. Coordinator Approvals &amp; Sync (🔓):</strong> Unlocked Coordinators publish edits immediately to all ward phones, can delete songs (synced across all devices), and can review member submissions in <strong>🔔 Pending Song Approvals</strong> at the top of the Songbook.</div>`
+        : `<div><strong style="color: var(--text-primary);">5. Member Submissions:</strong> Any song you add or edit stays ready on your phone right away and is sent to your Ward Coordinator for quick approval so everyone in the ward gets it.</div>`
+    }
+  `;
   document.getElementById("quick-help-modal").classList.add("open");
 }
 
@@ -5606,7 +5627,7 @@ function copyWhatsAppWardInvite() {
     `• 🕒 *Live ETA & Search* — Find your home’s exact arrival time\n` +
     `• 🗺️ *Live Route Map* — Track Santa & view all carol days\n` +
     `• 🧭 *1-Tap Navigation* — Google Maps, Apple Maps & Waze\n` +
-    `• 🎵 *Songbook & Karaoke* — Numbered lyrics, audio & hymnal print\n` +
+    `• 🎵 *Songbook & Karaoke* — Search pills, color groups, audio & 12pt/14pt print\n` +
     `• 📲 *Heads-Up & Sync* — Instant updates from your Coordinator\n` +
     `• 🌙 *Easy Reading* — Night/Snow theme, Large Print (Aa+) & Offline App\n\n` +
     `📲 *Open App:*\n${link}\n\n` +
@@ -5621,10 +5642,10 @@ function copyWhatsAppCoordinatorInvite() {
   const msg =
     `🎄 *Coordinator Guide — Carol ${seasonYear}* 🎅\n\n` +
     `Plan, optimize & run your ward’s carol smoothly!\n` +
-    `• ⚡ *Auto-Sort Route* — Paste list & get the shortest drive\n` +
-    `• 🗺️ *Interactive Map* — View miles, add/move/delete pins\n` +
-    `• ⏱️ *Live Sync & Alerts* — Auto ETAs, 20m timer & broadcasts\n` +
-    `• 🖨️ *Print / PDF* — Schedule + Map packet & 2-col Songbook\n\n` +
+    `• 🗺️ *Route & Stops* — Paste list, auto-sort best drive & edit map pins\n` +
+    `• 📅 *Schedule & Ward* — Set days, mins/house & 5m group buffer\n` +
+    `• 📣 *Share & Security* — Live broadcasts, WhatsApp invites & PINs\n` +
+    `• 🎵 *Songbook Studio* — Color groups, approvals & 12pt/14pt/Pick & Choose print\n\n` +
     `📲 *Open App:*\n${CFG.publicBaseUrl}\n\n` +
     `🔓 Tap *🔒* (top right) → *⚙️* to manage your ward`;
   copyText(msg, "Coordinator Invite copied! Select your Coordinators group in WhatsApp");
@@ -5650,13 +5671,51 @@ async function rotateWardAdminCode() {
 
 // ---------- User Settings & Utilities ----------
 
+function toggleAdminCollapse(bodyId, btnEl) {
+  const body = document.getElementById(bodyId);
+  if (!body) return;
+  const opening = body.style.display === "none";
+  body.style.display = opening ? "block" : "none";
+  if (btnEl) btnEl.setAttribute("aria-expanded", opening ? "true" : "false");
+}
+
+function syncAdminDevicePrefPills() {
+  const navVal = prefs.primaryNavApp || "google";
+  const wakeVal = prefs.autoWakeLock ? "on" : "off";
+  const admNav = document.getElementById("adm-cfg-nav-app");
+  const admWake = document.getElementById("adm-cfg-wakelock");
+  if (admNav) admNav.value = navVal;
+  if (admWake) admWake.value = wakeVal;
+  document.querySelectorAll("[data-adm-nav]").forEach((el) => {
+    el.classList.toggle("active", el.getAttribute("data-adm-nav") === navVal);
+  });
+  document.querySelectorAll("[data-adm-wake]").forEach((el) => {
+    el.classList.toggle("active", el.getAttribute("data-adm-wake") === wakeVal);
+  });
+}
+
+function setAdminNavPref(val) {
+  prefs.primaryNavApp = val || "google";
+  savePrefs();
+  syncAdminDevicePrefPills();
+  render();
+  const label = val === "apple" ? "Apple Maps" : val === "waze" ? "Waze" : "Google Maps";
+  showToast(`Maps app set to ${label}`);
+}
+
+function setAdminWakePref(val) {
+  prefs.autoWakeLock = val === "on";
+  savePrefs();
+  syncAdminDevicePrefPills();
+  if (prefs.autoWakeLock) acquireWakeLockIfEnabled();
+  else releaseWakeLock();
+  showToast(prefs.autoWakeLock ? "Screen Wake Lock: Keep Awake" : "Screen Wake Lock: Off");
+}
+
 function openSettingsModal() {
   const isUnlocked = adminSession.unlocked && adminSession.wardId === activeWardId;
   if (isUnlocked) {
-    const admNav = document.getElementById("adm-cfg-nav-app");
-    const admWake = document.getElementById("adm-cfg-wakelock");
-    if (admNav) admNav.value = prefs.primaryNavApp || "google";
-    if (admWake) admWake.value = prefs.autoWakeLock ? "on" : "off";
+    syncAdminDevicePrefPills();
     document.getElementById("admin-modal-title").textContent = `⚙️ Settings & Admin • ${CFG.WARDS[activeWardId].short}`;
     document.getElementById("admin-login-gate").style.display = "none";
     document.getElementById("admin-portal-body").style.display = "block";
