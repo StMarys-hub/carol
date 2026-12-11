@@ -12,9 +12,26 @@ window.CarolSongbook = (function () {
   let activeIdx = 0;
   let fontScale = 1.08;
   let searchQuery = "";
+  let searchColorFilter = "";
   let searchOpen = false;
   let lastSongsList = [];
   let lastIsAdmin = false;
+
+  const VALID_SONG_COLORS = ["emerald", "sky", "gold", "rose", "purple"];
+  const SONG_COLOR_LABELS = {
+    emerald: "Emerald",
+    sky: "Sky",
+    gold: "Gold",
+    rose: "Rose",
+    purple: "Purple"
+  };
+
+  function getSongColor(song) {
+    if (!song) return "";
+    if (song.color && VALID_SONG_COLORS.includes(song.color)) return song.color;
+    const m = String(song.lang || "").match(/\|color:(emerald|sky|gold|rose|purple)\b/i);
+    return m ? m[1].toLowerCase() : "";
+  }
 
   // HTML5 Audio state
   let audioEl = null;
@@ -335,6 +352,9 @@ window.CarolSongbook = (function () {
   }
 
   function getSongSearchMatch(song, origIdx, rawQuery) {
+    if (searchColorFilter && getSongColor(song) !== searchColorFilter) {
+      return { matched: false, inLyricsOnly: false };
+    }
     const q = String(rawQuery || "").trim().toLowerCase();
     if (!q) return { matched: true, inLyricsOnly: false };
     const numStr = String(origIdx + 1);
@@ -345,6 +365,11 @@ window.CarolSongbook = (function () {
     const lyrics = cleanLyrics(song.lyrics || "").toLowerCase();
     if (lyrics.includes(q)) return { matched: true, inLyricsOnly: true };
     return { matched: false, inLyricsOnly: false };
+  }
+
+  function setColorFilter(colorKey) {
+    searchColorFilter = searchColorFilter === colorKey ? "" : (colorKey || "");
+    if (lastSongsList.length) render(lastSongsList, lastIsAdmin);
   }
 
   function toggleSearch() {
@@ -363,8 +388,9 @@ window.CarolSongbook = (function () {
         setTimeout(() => input.focus(), 30);
       }
       if (lastSongsList.length) render(lastSongsList, lastIsAdmin);
-    } else if (searchQuery) {
+    } else if (searchQuery || searchColorFilter) {
       searchQuery = "";
+      searchColorFilter = "";
       if (input) input.value = "";
       render(lastSongsList, lastIsAdmin);
     }
@@ -390,6 +416,7 @@ window.CarolSongbook = (function () {
 
   function clearSearch(closeBar = false) {
     searchQuery = "";
+    searchColorFilter = "";
     const input = document.getElementById("song-search-input");
     if (input) input.value = "";
     if (closeBar) {
@@ -437,34 +464,53 @@ window.CarolSongbook = (function () {
     const matched = list
       .map((s, idx) => {
         const m = getSongSearchMatch(s, idx, q);
-        return m.matched ? { s, idx, inLyricsOnly: m.inLyricsOnly } : null;
+        return m.matched ? { s, idx, inLyricsOnly: m.inLyricsOnly, color: getSongColor(s) } : null;
       })
       .filter(Boolean);
 
     if (countEl) {
-      countEl.textContent = q ? `${matched.length}/${list.length}` : `${list.length} songs`;
+      countEl.textContent = q || searchColorFilter ? `${matched.length}/${list.length}` : `${list.length} songs`;
     }
 
     if (dropEl && searchOpen) {
-      dropEl.innerHTML = matched.length
-        ? matched
+      const colorCounts = {};
+      list.forEach((s) => {
+        const c = getSongColor(s);
+        if (c) colorCounts[c] = (colorCounts[c] || 0) + 1;
+      });
+      const usedColors = VALID_SONG_COLORS.filter((c) => colorCounts[c] > 0);
+      const colorFilterHtml = usedColors.length
+        ? `<div class="song-color-filter-bar"><button type="button" class="song-color-chip ${!searchColorFilter ? "active" : ""}" onclick="CarolSongbook.setColorFilter('')">All (${list.length})</button>${usedColors
             .map(
-              ({ s, idx, inLyricsOnly }) =>
-                `<button type="button" class="song-drop-pill ${idx === activeIdx ? "active" : ""}" role="option" aria-selected="${idx === activeIdx ? "true" : "false"}" onclick="CarolSongbook.pickFromSearch(${idx})"><span class="song-drop-num">#${idx + 1}</span><span class="song-drop-title">${window.escapeHtml(s.title)}${s.karaoke_audio_url ? " 🎵" : ""}</span>${inLyricsOnly ? `<span class="song-match-tag">lyrics</span>` : ""}</button>`
+              (c) =>
+                `<button type="button" class="song-color-chip ${searchColorFilter === c ? "active" : ""}" onclick="CarolSongbook.setColorFilter('${c}')"><span class="song-color-dot song-dot-${c}"></span>${SONG_COLOR_LABELS[c]} (${colorCounts[c]})</button>`
             )
+            .join("")}</div>`
+        : "";
+
+      const pillsHtml = matched.length
+        ? matched
+            .map(({ s, idx, inLyricsOnly, color }) => {
+              const dotHtml = color ? `<span class="song-color-dot song-dot-${color}" aria-hidden="true"></span>` : "";
+              const colorCls = color ? ` song-color-${color}` : "";
+              return `<button type="button" class="song-drop-pill${colorCls} ${idx === activeIdx ? "active" : ""}" role="option" aria-selected="${idx === activeIdx ? "true" : "false"}" onclick="CarolSongbook.pickFromSearch(${idx})">${dotHtml}<span class="song-drop-num">#${idx + 1}</span><span class="song-drop-title">${window.escapeHtml(s.title)}${s.karaoke_audio_url ? " 🎵" : ""}</span>${inLyricsOnly ? `<span class="song-match-tag">lyrics</span>` : ""}</button>`;
+            })
             .join("")
-        : `<span class="song-search-empty">No songs match "${window.escapeHtml(q)}"</span>`;
+        : `<span class="song-search-empty">No songs match${q ? ` "${window.escapeHtml(q)}"` : " this color group"}</span>`;
+
+      dropEl.innerHTML = `${colorFilterHtml}${pillsHtml}`;
     }
 
     if (tabsEl) {
       tabsEl.innerHTML = matched.length
         ? matched
-            .map(
-              ({ s, idx }) =>
-                `<button class="song-tab ${idx === activeIdx ? "active" : ""}" onclick="CarolSongbook.select(${idx})">${idx + 1}. ${window.escapeHtml(s.title)}${s.karaoke_audio_url ? " 🎵" : ""}${s.sessionPending ? " (Pending)" : ""}</button>`
-            )
+            .map(({ s, idx, color }) => {
+              const dotHtml = color ? `<span class="song-color-dot song-dot-${color}" aria-hidden="true"></span>` : "";
+              const colorCls = color ? ` song-color-${color}` : "";
+              return `<button class="song-tab${colorCls} ${idx === activeIdx ? "active" : ""}" onclick="CarolSongbook.select(${idx})">${dotHtml}${idx + 1}. ${window.escapeHtml(s.title)}${s.karaoke_audio_url ? " 🎵" : ""}${s.sessionPending ? " (Pending)" : ""}</button>`;
+            })
             .join("")
-        : `<span class="song-search-empty">No songs match "${window.escapeHtml(q)}"</span>`;
+        : `<span class="song-search-empty">No songs match${q ? ` "${window.escapeHtml(q)}"` : " this color group"}</span>`;
     }
 
     const current = list[activeIdx];
@@ -625,6 +671,8 @@ window.CarolSongbook = (function () {
     adjustFont,
     toggleSearch,
     setSearch,
+    setColorFilter,
+    getSongColor,
     pickFromSearch,
     clearSearch,
     onSearchKeydown,

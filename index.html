@@ -25,7 +25,7 @@
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=72" />
+  <link rel="stylesheet" href="./styles.css?v=73" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -426,6 +426,18 @@
         <div class="form-group">
           <label for="new-song-audio">🎵 Karaoke Audio / YouTube URL (Optional — Plays Audio Only)</label>
           <input type="url" id="new-song-audio" placeholder="https://youtu.be/... or https://.../karaoke.mp3" />
+        </div>
+        <div class="form-group">
+          <label>🎨 Color Group (Optional)</label>
+          <input type="hidden" id="new-song-color" value="" />
+          <div class="song-color-picker" id="song-color-picker" role="radiogroup" aria-label="Song Color Group">
+            <button type="button" class="song-swatch active" data-song-color="" onclick="selectSongColor('')"><span class="swatch-dot swatch-none"></span>None</button>
+            <button type="button" class="song-swatch" data-song-color="emerald" onclick="selectSongColor('emerald')"><span class="swatch-dot swatch-emerald"></span>Emerald</button>
+            <button type="button" class="song-swatch" data-song-color="sky" onclick="selectSongColor('sky')"><span class="swatch-dot swatch-sky"></span>Sky</button>
+            <button type="button" class="song-swatch" data-song-color="gold" onclick="selectSongColor('gold')"><span class="swatch-dot swatch-gold"></span>Gold</button>
+            <button type="button" class="song-swatch" data-song-color="rose" onclick="selectSongColor('rose')"><span class="swatch-dot swatch-rose"></span>Rose</button>
+            <button type="button" class="song-swatch" data-song-color="purple" onclick="selectSongColor('purple')"><span class="swatch-dot swatch-purple"></span>Purple</button>
+          </div>
         </div>
         <div class="form-group">
           <label for="new-song-lyrics">Lyrics</label>
@@ -1061,9 +1073,9 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./supabase-config.js?v=72" charset="UTF-8"></script>
-  <script src="./optimizer.js?v=72" charset="UTF-8"></script>
-  <script src="./songbook.js?v=72" charset="UTF-8"></script>
-  <script src="./app.js?v=72" charset="UTF-8"></script>
+  <script src="./supabase-config.js?v=73" charset="UTF-8"></script>
+  <script src="./optimizer.js?v=73" charset="UTF-8"></script>
+  <script src="./songbook.js?v=73" charset="UTF-8"></script>
+  <script src="./app.js?v=73" charset="UTF-8"></script>
 </body>
 </html>

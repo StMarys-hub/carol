@@ -2981,6 +2981,20 @@ function closeSongbookModal() {
   closeModal("songbook-modal");
 }
 
+function selectSongColor(colorKey) {
+  const val = ["emerald", "sky", "gold", "rose", "purple"].includes(colorKey) ? colorKey : "";
+  const hidden = document.getElementById("new-song-color");
+  if (hidden) hidden.value = val;
+  document.querySelectorAll("#song-color-picker [data-song-color]").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-song-color") === val);
+  });
+}
+
+function encodeSongLangWithColor(colorKey) {
+  const valid = ["emerald", "sky", "gold", "rose", "purple"].includes(colorKey) ? colorKey : "";
+  return valid ? `Custom|color:${valid}` : "Custom";
+}
+
 function toggleAddSongPanel() {
   const panel = document.getElementById("add-song-panel");
   const opening = !panel.classList.contains("open");
@@ -2992,6 +3006,7 @@ function toggleAddSongPanel() {
     document.getElementById("new-song-title").value = "";
     document.getElementById("new-song-audio").value = "";
     document.getElementById("new-song-lyrics").value = "";
+    selectSongColor("");
   }
   const isAdmin = adminSession.unlocked && adminSession.wardId === activeWardId;
   const noteEl = document.getElementById("song-submit-note");
@@ -3020,15 +3035,18 @@ function openSongbookPrintModal() {
   const listEl = document.getElementById("sb-select-songs-list");
   if (listEl) {
     listEl.innerHTML = songs
-      .map(
-        (s, i) => `
+      .map((s, i) => {
+        const c = window.CarolSongbook && window.CarolSongbook.getSongColor ? window.CarolSongbook.getSongColor(s) : "";
+        const dotHtml = c ? `<span class="song-color-dot song-dot-${c}" aria-hidden="true"></span>` : "";
+        return `
           <label class="sb-select-item checked">
             <input type="checkbox" value="${i}" checked onchange="updatePrintSelectedCount()" />
+            ${dotHtml}
             <span class="sb-select-num">#${i + 1}</span>
             <span class="sb-select-title">${escapeHtml(s.title || `Song ${i + 1}`)}</span>
           </label>
-        `
-      )
+        `;
+      })
       .join("");
   }
 
@@ -3892,6 +3910,8 @@ function openEditCurrentSong() {
   document.getElementById("new-song-title").value = cur.title || "";
   document.getElementById("new-song-audio").value = cur.karaoke_audio_url || "";
   document.getElementById("new-song-lyrics").value = window.CarolSongbook.cleanLyrics(cur.lyrics || "");
+  const curColor = window.CarolSongbook && window.CarolSongbook.getSongColor ? window.CarolSongbook.getSongColor(cur) : "";
+  selectSongColor(curColor);
 
   const isAdmin = adminSession.unlocked && adminSession.wardId === activeWardId;
   const noteEl = document.getElementById("song-submit-note");
@@ -3950,6 +3970,8 @@ async function saveNewSong() {
   const karaoke_audio_url = document.getElementById("new-song-audio").value.trim();
   const source_url = document.getElementById("new-song-url").value.trim();
   const submitted_by = (document.getElementById("new-song-submitter")?.value || "").trim() || "Ward Member";
+  const songColor = (document.getElementById("new-song-color")?.value || "").trim();
+  const encodedLang = encodeSongLangWithColor(songColor);
   if (!title || !lyrics) return showToast("Enter both title and lyrics");
 
   const isAdmin = adminSession.unlocked && adminSession.wardId === activeWardId;
@@ -3959,7 +3981,7 @@ async function saveNewSong() {
     const { data } = await sbClient.rpc("admin_save_song", {
       p_ward_id: activeWardId,
       p_admin_code: adminSession.code,
-      p_song: { title, lang: "Custom", lyrics, karaoke_audio_url, source_url }
+      p_song: { title, lang: encodedLang, lyrics, karaoke_audio_url, source_url }
     });
     if (data && data.ok) {
       // Cleanly retire the old version so renaming never duplicates the song
@@ -4015,7 +4037,7 @@ async function saveNewSong() {
       id: `session-song-${Date.now()}`,
       replacesId: editId || null,
       title,
-      lang: "Custom",
+      lang: encodedLang,
       lyrics,
       karaoke_audio_url,
       source_url,
@@ -4033,7 +4055,7 @@ async function saveNewSong() {
       const { data, error } = await sbClient.rpc("submit_ward_song", {
         p_ward_id: activeWardId,
         p_user_code: cachedUserCode,
-        p_song: { title, lang: "Custom", lyrics, karaoke_audio_url, source_url, submitted_by }
+        p_song: { title, lang: encodedLang, lyrics, karaoke_audio_url, source_url, submitted_by }
       });
       if (!error && data && data.ok) {
         if (realtimeChannel) {
