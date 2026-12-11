@@ -2941,7 +2941,23 @@ function removeSessionSongByMatch(title, idOrReplacesId) {
 function getCombinedSongs() {
   const rawDbSongs = (wardPayload && wardPayload.ward_songs) || [];
   const dbHiddenIds = getDbHiddenBuiltinIds();
-  const dbSongs = rawDbSongs.filter((s) => s && s.lang !== HIDDEN_BUILTIN_LANG);
+  const visibleDbRaw = rawDbSongs.filter((s) => s && s.lang !== HIDDEN_BUILTIN_LANG);
+  // Deduplicate APPROVED DB rows by normalized title or lyrics fingerprint (keep the newest/latest edited copy)
+  const seenDbTitles = new Set();
+  const seenDbLyrics = new Set();
+  const dbSongsRev = [];
+  for (let i = visibleDbRaw.length - 1; i >= 0; i--) {
+    const s = visibleDbRaw[i];
+    const tKey = (s.title || "").trim().toLowerCase();
+    const lKey = normalizeLyricsFingerprint(s.lyrics);
+    if ((tKey && seenDbTitles.has(tKey)) || (lKey.length >= 20 && seenDbLyrics.has(lKey))) {
+      continue;
+    }
+    if (tKey) seenDbTitles.add(tKey);
+    if (lKey.length >= 20) seenDbLyrics.add(lKey);
+    dbSongsRev.push(s);
+  }
+  const dbSongs = dbSongsRev.reverse();
   const sessionSongs = getSessionSongs();
   let localSongs = [];
   let hiddenIds = [];
@@ -4481,6 +4497,28 @@ async function approveOrRejectSong(idx, approve) {
     p_approve: approve
   });
   if (data && data.ok) {
+    // If approved song is a renamed edit of an existing APPROVED song (same lyrics), retire the older DB copy cleanly
+    if (approve) {
+      const approvedLKey = normalizeLyricsFingerprint(s.lyrics);
+      const approvedTKey = String(title || "").trim().toLowerCase();
+      const existingDb = ((wardPayload && wardPayload.ward_songs) || []).filter(
+        (x) => x && x.lang !== HIDDEN_BUILTIN_LANG && x.id !== s.id
+      );
+      for (const oldRow of existingDb) {
+        const oldLKey = normalizeLyricsFingerprint(oldRow.lyrics);
+        const oldTKey = String(oldRow.title || "").trim().toLowerCase();
+        if (
+          (approvedTKey && oldTKey === approvedTKey) ||
+          (approvedLKey.length >= 20 && oldLKey === approvedLKey)
+        ) {
+          await sbClient.rpc("admin_delete_song", {
+            p_ward_id: activeWardId,
+            p_admin_code: adminSession.code,
+            p_song_id: oldRow.id
+          });
+        }
+      }
+    }
     removeSessionSongByMatch(title, s.id);
     await syncActiveWardOnline(true);
     await loadPendingSongs();
