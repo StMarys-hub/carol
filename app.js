@@ -2995,31 +2995,132 @@ function encodeSongLangWithColor(colorKey) {
   return valid ? `Custom|color:${valid}` : "Custom";
 }
 
+function setSongExtrasOpen(open) {
+  const body = document.getElementById("song-extras-body");
+  const btn = document.getElementById("btn-song-extras-toggle");
+  if (body) body.style.display = open ? "block" : "none";
+  if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+}
+
+function toggleSongExtras() {
+  const body = document.getElementById("song-extras-body");
+  if (!body) return;
+  setSongExtrasOpen(body.style.display === "none");
+}
+
+function updateSongAudioStatus() {
+  const input = document.getElementById("new-song-audio");
+  const badge = document.getElementById("song-audio-status");
+  const summary = document.getElementById("song-extras-summary");
+  const url = (input ? input.value : "").trim();
+  const hasSource = Boolean((document.getElementById("new-song-url")?.value || "").trim());
+
+  if (badge) {
+    if (!url) {
+      badge.textContent = "";
+      badge.className = "song-audio-status";
+    } else if (/(?:youtube\.com\/watch|youtu\.be\/|youtube\.com\/shorts|music\.youtube\.com)/i.test(url)) {
+      badge.textContent = "✓ YouTube Audio";
+      badge.className = "song-audio-status ok";
+    } else if (/^https?:\/\/.+\.(?:mp3|m4a|ogg|wav)(\?.*)?$/i.test(url)) {
+      badge.textContent = "✓ Direct Audio";
+      badge.className = "song-audio-status ok";
+    } else if (/^https?:\/\//i.test(url)) {
+      badge.textContent = "✓ Audio URL";
+      badge.className = "song-audio-status ok";
+    } else {
+      badge.textContent = "⚠ Use https:// link";
+      badge.className = "song-audio-status warn";
+    }
+  }
+  if (summary) {
+    if (url) {
+      summary.textContent = "🎵 Karaoke attached • Tap to edit URL / Audio";
+    } else if (hasSource) {
+      summary.textContent = "🔗 Source URL saved • Tap to edit / add Karaoke";
+    } else {
+      summary.textContent = "🔗 Import URL & 🎵 Karaoke Track (Optional)";
+    }
+  }
+}
+
+function updateSongEditorMeta() {
+  const ta = document.getElementById("new-song-lyrics");
+  const meta = document.getElementById("song-lyrics-meta");
+  if (!ta || !meta) return;
+  const raw = ta.value || "";
+  const lines = raw.split(/\r?\n/).filter((l) => l.trim().length > 0).length;
+  const hasMl = /[\u0D00-\u0D7F]/.test(raw);
+  const hasEn = /[A-Za-z]/.test(raw);
+  const scriptTag = hasMl && hasEn ? "ML + EN" : hasMl ? "Malayalam" : hasEn ? "English" : "";
+  meta.textContent = `${lines} ${lines === 1 ? "line" : "lines"}${scriptTag ? ` • ${scriptTag}` : ""}`;
+}
+
+function cleanEditorLyricsNow() {
+  const ta = document.getElementById("new-song-lyrics");
+  if (!ta) return;
+  const before = ta.value || "";
+  if (!before.trim()) return showToast("Paste or type lyrics first");
+  const after = window.CarolSongbook.cleanLyrics(before);
+  ta.value = after;
+  updateSongEditorMeta();
+  showToast(after !== before ? "✨ Cleaned lyrics & fixed Malayalam formatting!" : "✓ Lyrics already clean!");
+}
+
+function closeAddSongPanel() {
+  const panel = document.getElementById("add-song-panel");
+  if (panel) {
+    panel.classList.remove("open", "editing-mode");
+  }
+}
+
 function toggleAddSongPanel() {
   const panel = document.getElementById("add-song-panel");
-  const opening = !panel.classList.contains("open");
-  panel.classList.toggle("open");
-  if (opening) {
-    // Reset to fresh "Add New Song" mode
-    document.getElementById("edit-song-id").value = "";
-    document.getElementById("new-song-url").value = "";
-    document.getElementById("new-song-title").value = "";
-    document.getElementById("new-song-audio").value = "";
-    document.getElementById("new-song-lyrics").value = "";
-    selectSongColor("");
+  const wasOpen = panel.classList.contains("open");
+  const wasEditing = Boolean((document.getElementById("edit-song-id")?.value || "").trim());
+
+  // If currently open in Add mode, close it; if closed OR open in Edit mode, switch cleanly to fresh Add mode!
+  if (wasOpen && !wasEditing) {
+    closeAddSongPanel();
+    return;
   }
+
+  panel.classList.add("open");
+  panel.classList.remove("editing-mode");
+  document.getElementById("edit-song-id").value = "";
+  document.getElementById("new-song-url").value = "";
+  document.getElementById("new-song-title").value = "";
+  document.getElementById("new-song-audio").value = "";
+  document.getElementById("new-song-lyrics").value = "";
+  selectSongColor("");
+
+  const badgeEl = document.getElementById("song-editor-badge");
+  const subEl = document.getElementById("song-editor-subtitle");
+  if (badgeEl) badgeEl.textContent = "➕ Add New Song";
+  if (subEl) subEl.textContent = "";
+
   const isAdmin = adminSession.unlocked && adminSession.wardId === activeWardId;
+  const subGroup = document.getElementById("song-submitter-group");
+  if (subGroup) subGroup.style.display = isAdmin ? "none" : "block";
+
+  // In Add mode, open Extras by default so URL Import (madely.us) is immediately ready
+  setSongExtrasOpen(true);
+  updateSongEditorMeta();
+  updateSongAudioStatus();
+
   const noteEl = document.getElementById("song-submit-note");
   const btnEl = document.getElementById("btn-save-song");
   if (noteEl && btnEl) {
     if (isAdmin) {
-      noteEl.textContent = "Admin mode: Song & Karaoke Audio/YouTube URL will sync immediately to all ward members.";
+      noteEl.textContent = "Admin mode: Syncs immediately to all ward members.";
       btnEl.textContent = "💾 Save & Sync to Ward";
     } else {
-      noteEl.textContent = "Submitted songs are sent to your Ward Coordinator for quick approval before syncing to everyone.";
-      btnEl.textContent = "📤 Submit for Coordinator Approval";
+      noteEl.textContent = "Kept for your session & sent to your Ward Coordinator for approval.";
+      btnEl.textContent = "📤 Submit for Approval";
     }
   }
+  const sheet = document.querySelector("#songbook-modal .modal-sheet");
+  if (sheet) sheet.scrollTop = 0;
 }
 
 let sbPrintScope = "all"; // "all" | "current" | "selected"
@@ -3902,7 +4003,8 @@ function printSongbook(mode = "all") {
 
 function openEditCurrentSong() {
   const songs = getCombinedSongs();
-  const cur = songs[window.CarolSongbook.getActiveIdx()];
+  const idx = window.CarolSongbook.getActiveIdx();
+  const cur = songs[idx];
   if (!cur) return;
 
   document.getElementById("edit-song-id").value = cur.id || "";
@@ -3913,18 +4015,32 @@ function openEditCurrentSong() {
   const curColor = window.CarolSongbook && window.CarolSongbook.getSongColor ? window.CarolSongbook.getSongColor(cur) : "";
   selectSongColor(curColor);
 
+  const badgeEl = document.getElementById("song-editor-badge");
+  const subEl = document.getElementById("song-editor-subtitle");
+  if (badgeEl) badgeEl.textContent = `✏️ Editing #${idx + 1}`;
+  if (subEl) subEl.textContent = cur.title || "";
+
   const isAdmin = adminSession.unlocked && adminSession.wardId === activeWardId;
+  const subGroup = document.getElementById("song-submitter-group");
+  if (subGroup) subGroup.style.display = isAdmin ? "none" : "block";
+
+  // In Edit mode, collapse Optional Extras so Title + Color + Lyrics fit on 1 mobile screen!
+  setSongExtrasOpen(false);
+  updateSongEditorMeta();
+  updateSongAudioStatus();
+
   const noteEl = document.getElementById("song-submit-note");
   const btnEl = document.getElementById("btn-save-song");
   if (isAdmin) {
-    if (noteEl) noteEl.textContent = `Admin editing "${cur.title}" — updates will sync immediately to all ward members.`;
+    if (noteEl) noteEl.textContent = "Admin edit: updates sync immediately to all ward members.";
     if (btnEl) btnEl.textContent = "💾 Update & Sync Song";
   } else {
-    if (noteEl) noteEl.textContent = `Editing "${cur.title}" — your edit stays active for your session and is sent to the Coordinator for everyone.`;
-    if (btnEl) btnEl.textContent = "📤 Keep for Session & Send for Approval";
+    if (noteEl) noteEl.textContent = "Your edit stays active for your session and is sent to the Coordinator.";
+    if (btnEl) btnEl.textContent = "📤 Keep & Send for Approval";
   }
 
-  document.getElementById("add-song-panel").classList.add("open");
+  const panel = document.getElementById("add-song-panel");
+  panel.classList.add("open", "editing-mode");
   const sheet = document.querySelector("#songbook-modal .modal-sheet");
   if (sheet) sheet.scrollTop = 0;
 }
@@ -3952,6 +4068,8 @@ async function fetchLyricsFromUrl() {
     if (res.title) document.getElementById("new-song-title").value = res.title;
     if (res.karaoke_audio_url) document.getElementById("new-song-audio").value = res.karaoke_audio_url;
     document.getElementById("new-song-lyrics").value = window.CarolSongbook.cleanLyrics(res.lyrics || "");
+    updateSongEditorMeta();
+    updateSongAudioStatus();
     statusEl.textContent = res.karaoke_audio_url
       ? "✓ Lyrics + Karaoke Audio Track detected! Review & tap Save."
       : "✓ Lyrics imported! Review & tap Save to Songbook.";
@@ -3963,7 +4081,9 @@ async function fetchLyricsFromUrl() {
   }
 }
 
+let savingSongInFlight = false;
 async function saveNewSong() {
+  if (savingSongInFlight) return;
   const editId = (document.getElementById("edit-song-id")?.value || "").trim();
   const title = document.getElementById("new-song-title").value.trim();
   const lyrics = window.CarolSongbook.cleanLyrics(document.getElementById("new-song-lyrics").value);
@@ -3974,109 +4094,126 @@ async function saveNewSong() {
   const encodedLang = encodeSongLangWithColor(songColor);
   if (!title || !lyrics) return showToast("Enter both title and lyrics");
 
-  const isAdmin = adminSession.unlocked && adminSession.wardId === activeWardId;
-  const cachedUserCode = localStorage.getItem(keyUserCode(activeWardId));
-
-  if (isAdmin && sbClient) {
-    const { data } = await sbClient.rpc("admin_save_song", {
-      p_ward_id: activeWardId,
-      p_admin_code: adminSession.code,
-      p_song: { title, lang: encodedLang, lyrics, karaoke_audio_url, source_url }
-    });
-    if (data && data.ok) {
-      // Cleanly retire the old version so renaming never duplicates the song
-      if (editId && editId.startsWith("builtin-")) {
-        let hiddenIds = [];
-        try { hiddenIds = JSON.parse(localStorage.getItem(keyHiddenBuiltins(activeWardId)) || "[]"); } catch (e) {}
-        if (!hiddenIds.includes(editId)) {
-          hiddenIds.push(editId);
-          localStorage.setItem(keyHiddenBuiltins(activeWardId), JSON.stringify(hiddenIds));
-        }
-        const dbHidden = getDbHiddenBuiltinIds();
-        if (!dbHidden.has(editId)) {
-          await sbClient.rpc("admin_save_song", {
-            p_ward_id: activeWardId,
-            p_admin_code: adminSession.code,
-            p_song: {
-              title: editId,
-              lang: HIDDEN_BUILTIN_LANG,
-              lyrics: `Renamed built-in song: ${editId} -> ${title}`,
-              karaoke_audio_url: "",
-              source_url: ""
-            }
-          });
-        }
-      } else if (editId && editId.startsWith("local-")) {
-        try {
-          const localSongs = JSON.parse(localStorage.getItem(keyLocalSongs(activeWardId)) || "[]").filter((s) => s.id !== editId);
-          localStorage.setItem(keyLocalSongs(activeWardId), JSON.stringify(localSongs));
-        } catch (e) {}
-      } else if (editId) {
-        await sbClient.rpc("admin_delete_song", {
-          p_ward_id: activeWardId,
-          p_admin_code: adminSession.code,
-          p_song_id: editId
-        });
-      }
-      await syncActiveWardOnline(true);
-      if (realtimeChannel) {
-        realtimeChannel.send({ type: "broadcast", event: "songs_updated", payload: { ward_id: activeWardId } });
-      }
-      const all = getCombinedSongs();
-      const newIdx = all.findIndex((s) => s.title === title);
-      window.CarolSongbook.setActiveIdx(newIdx !== -1 ? newIdx : all.length - 1);
-      renderCurrentSongbook();
-      renderAdminWardSongs();
-      showToast(editId ? `Updated "${title}" & synced to ward!` : `Published "${title}" to all ward members!`);
-    } else {
-      return showToast(`Save failed: ${(data && data.error) || "Error"}`);
-    }
-  } else {
-    // Regular ward member: ALWAYS keep the added/edited song for this user's session immediately
-    saveSessionSong({
-      id: `session-song-${Date.now()}`,
-      replacesId: editId || null,
-      title,
-      lang: encodedLang,
-      lyrics,
-      karaoke_audio_url,
-      source_url,
-      sessionPending: true,
-      sessionEdited: !!editId
-    });
-
-    const all = getCombinedSongs();
-    const selIdx = all.findIndex((s) => s.title === title);
-    window.CarolSongbook.setActiveIdx(selIdx !== -1 ? selIdx : all.length - 1);
-    renderCurrentSongbook();
-
-    // Also send to Supabase for Coordinator approval so everyone gets it once approved
-    if (sbClient && cachedUserCode) {
-      const { data, error } = await sbClient.rpc("submit_ward_song", {
-        p_ward_id: activeWardId,
-        p_user_code: cachedUserCode,
-        p_song: { title, lang: encodedLang, lyrics, karaoke_audio_url, source_url, submitted_by }
-      });
-      if (!error && data && data.ok) {
-        if (realtimeChannel) {
-          realtimeChannel.send({ type: "broadcast", event: "song_submitted", payload: { ward_id: activeWardId, title } });
-        }
-        showToast(`✓ Kept for your session & sent "${title}" for Coordinator approval!`);
-      } else {
-        showToast(`Kept "${title}" for your session (Coordinator approval needs migration 007 in Supabase)`);
-      }
-    } else {
-      showToast(`Kept "${title}" for your session`);
-    }
+  const saveBtn = document.getElementById("btn-save-song");
+  const prevBtnText = saveBtn ? saveBtn.textContent : "";
+  savingSongInFlight = true;
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Saving…";
   }
 
-  document.getElementById("edit-song-id").value = "";
-  document.getElementById("new-song-url").value = "";
-  document.getElementById("new-song-title").value = "";
-  document.getElementById("new-song-audio").value = "";
-  document.getElementById("new-song-lyrics").value = "";
-  if (document.getElementById("new-song-submitter")) document.getElementById("new-song-submitter").value = "";
-  document.getElementById("add-song-panel").classList.remove("open");
+  try {
+    const isAdmin = adminSession.unlocked && adminSession.wardId === activeWardId;
+    const cachedUserCode = localStorage.getItem(keyUserCode(activeWardId));
+
+    if (isAdmin && sbClient) {
+      const { data } = await sbClient.rpc("admin_save_song", {
+        p_ward_id: activeWardId,
+        p_admin_code: adminSession.code,
+        p_song: { title, lang: encodedLang, lyrics, karaoke_audio_url, source_url }
+      });
+      if (data && data.ok) {
+        // Cleanly retire the old version so renaming never duplicates the song
+        if (editId && editId.startsWith("builtin-")) {
+          let hiddenIds = [];
+          try { hiddenIds = JSON.parse(localStorage.getItem(keyHiddenBuiltins(activeWardId)) || "[]"); } catch (e) {}
+          if (!hiddenIds.includes(editId)) {
+            hiddenIds.push(editId);
+            localStorage.setItem(keyHiddenBuiltins(activeWardId), JSON.stringify(hiddenIds));
+          }
+          const dbHidden = getDbHiddenBuiltinIds();
+          if (!dbHidden.has(editId)) {
+            await sbClient.rpc("admin_save_song", {
+              p_ward_id: activeWardId,
+              p_admin_code: adminSession.code,
+              p_song: {
+                title: editId,
+                lang: HIDDEN_BUILTIN_LANG,
+                lyrics: `Renamed built-in song: ${editId} -> ${title}`,
+                karaoke_audio_url: "",
+                source_url: ""
+              }
+            });
+          }
+        } else if (editId && editId.startsWith("local-")) {
+          try {
+            const localSongs = JSON.parse(localStorage.getItem(keyLocalSongs(activeWardId)) || "[]").filter((s) => s.id !== editId);
+            localStorage.setItem(keyLocalSongs(activeWardId), JSON.stringify(localSongs));
+          } catch (e) {}
+        } else if (editId) {
+          await sbClient.rpc("admin_delete_song", {
+            p_ward_id: activeWardId,
+            p_admin_code: adminSession.code,
+            p_song_id: editId
+          });
+        }
+        await syncActiveWardOnline(true);
+        if (realtimeChannel) {
+          realtimeChannel.send({ type: "broadcast", event: "songs_updated", payload: { ward_id: activeWardId } });
+        }
+        const all = getCombinedSongs();
+        const newIdx = all.findIndex((s) => s.title === title);
+        window.CarolSongbook.setActiveIdx(newIdx !== -1 ? newIdx : all.length - 1);
+        renderCurrentSongbook();
+        renderAdminWardSongs();
+        showToast(editId ? `Updated "${title}" & synced to ward!` : `Published "${title}" to all ward members!`);
+      } else {
+        return showToast(`Save failed: ${(data && data.error) || "Error"}`);
+      }
+    } else {
+      // Regular ward member: ALWAYS keep the added/edited song for this user's session immediately
+      saveSessionSong({
+        id: `session-song-${Date.now()}`,
+        replacesId: editId || null,
+        title,
+        lang: encodedLang,
+        lyrics,
+        karaoke_audio_url,
+        source_url,
+        sessionPending: true,
+        sessionEdited: !!editId
+      });
+
+      const all = getCombinedSongs();
+      const selIdx = all.findIndex((s) => s.title === title);
+      window.CarolSongbook.setActiveIdx(selIdx !== -1 ? selIdx : all.length - 1);
+      renderCurrentSongbook();
+
+      // Also send to Supabase for Coordinator approval so everyone gets it once approved
+      if (sbClient && cachedUserCode) {
+        const { data, error } = await sbClient.rpc("submit_ward_song", {
+          p_ward_id: activeWardId,
+          p_user_code: cachedUserCode,
+          p_song: { title, lang: encodedLang, lyrics, karaoke_audio_url, source_url, submitted_by }
+        });
+        if (!error && data && data.ok) {
+          if (realtimeChannel) {
+            realtimeChannel.send({ type: "broadcast", event: "song_submitted", payload: { ward_id: activeWardId, title } });
+          }
+          showToast(`✓ Kept for your session & sent "${title}" for Coordinator approval!`);
+        } else {
+          showToast(`Kept "${title}" for your session (Coordinator approval needs migration 007 in Supabase)`);
+        }
+      } else {
+        showToast(`Kept "${title}" for your session`);
+      }
+    }
+
+    document.getElementById("edit-song-id").value = "";
+    document.getElementById("new-song-url").value = "";
+    document.getElementById("new-song-title").value = "";
+    document.getElementById("new-song-audio").value = "";
+    document.getElementById("new-song-lyrics").value = "";
+    selectSongColor("");
+    if (document.getElementById("new-song-submitter")) document.getElementById("new-song-submitter").value = "";
+    closeAddSongPanel();
+  } finally {
+    savingSongInFlight = false;
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = prevBtnText || "Save to Songbook";
+    }
+  }
 }
 
 async function deleteCurrentSong() {

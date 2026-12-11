@@ -1904,12 +1904,155 @@ html.light-theme .song-search-count {
 .add-song-panel {
   display: none;
   margin-bottom: 12px;
-  padding: 12px;
+  padding: 13px;
   background: var(--bg-surface-elevated);
   border: 1.5px solid var(--border-strong);
+  border-top: 3px solid var(--accent-mint);
   border-radius: var(--radius-md);
 }
 .add-song-panel.open { display: block; }
+.add-song-panel.editing-mode {
+  border-top-color: var(--accent-gold);
+}
+.song-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 9px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.song-editor-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.song-editor-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  background: rgba(16, 185, 129, 0.16);
+  color: var(--accent-mint);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.add-song-panel.editing-mode .song-editor-badge {
+  background: rgba(245, 197, 66, 0.18);
+  color: var(--accent-gold);
+}
+html.light-theme .song-editor-badge {
+  background: rgba(6, 95, 70, 0.1);
+  color: #065F46;
+}
+html.light-theme .add-song-panel.editing-mode .song-editor-badge {
+  background: rgba(180, 83, 9, 0.12);
+  color: #B45309;
+}
+.song-editor-subtitle {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.song-editor-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 99px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.label-opt {
+  font-weight: 600;
+  opacity: 0.7;
+  font-size: 0.74rem;
+}
+.song-lyrics-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.song-lyrics-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.song-lyrics-meta {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.song-editor-textarea {
+  min-height: 170px !important;
+  font-size: 16px !important;
+  line-height: 1.56 !important;
+  resize: vertical;
+}
+.add-song-panel input[type="text"],
+.add-song-panel input[type="url"] {
+  font-size: 16px;
+}
+.song-extras-box {
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+.song-extras-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.song-extras-arrow {
+  color: var(--accent-gold);
+  font-size: 0.9rem;
+  transition: transform 0.15s ease;
+}
+.song-extras-toggle[aria-expanded="true"] .song-extras-arrow {
+  transform: rotate(90deg);
+}
+.song-extras-body {
+  padding: 2px 11px 11px;
+  border-top: 1px solid var(--border-subtle);
+}
+.song-audio-status {
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.song-audio-status.ok { color: var(--accent-mint); }
+.song-audio-status.warn { color: var(--accent-gold); }
+html.light-theme .song-audio-status.ok { color: #065F46; }
+html.light-theme .song-audio-status.warn { color: #B45309; }
 
 /* Admin Portal Tabs & Preview Table */
 .admin-tabs {

@@ -25,7 +25,7 @@
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=73" />
+  <link rel="stylesheet" href="./styles.css?v=74" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -402,33 +402,27 @@
         <div id="songbook-pending-list"></div>
       </div>
 
-      <!-- Add / Edit Song Panel on TOP -->
+      <!-- Redesigned Add / Edit Song Panel (Task-First Essentials + Collapsible Extras) -->
       <div id="add-song-panel" class="add-song-panel">
         <input type="hidden" id="edit-song-id" />
-        <div class="form-group">
-          <label for="new-song-url">🔗 Import from madely.us / Lyrics URL</label>
-          <div style="display: flex; gap: 8px;">
-            <input type="url" id="new-song-url" placeholder="https://madely.us/lyrics/yahoodhiyayile-oru-gramathil/" style="flex: 1;" />
-            <button id="btn-fetch-lyrics" class="btn-full btn-save" onclick="fetchLyricsFromUrl()" style="flex: 0 0 auto; min-width: 90px;">Fetch</button>
+
+        <div class="song-editor-head">
+          <div class="song-editor-title-wrap">
+            <span id="song-editor-badge" class="song-editor-badge">➕ Add Song</span>
+            <span id="song-editor-subtitle" class="song-editor-subtitle"></span>
           </div>
-          <div id="fetch-lyrics-status" class="helper-text">Auto-extracts Title, Malayalam/Manglish Lyrics &amp; Karaoke Audio Track (if available).</div>
+          <button type="button" class="song-editor-close" onclick="closeAddSongPanel()" title="Close editor" aria-label="Close editor">✕</button>
         </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="new-song-title">Song Title</label>
-            <input type="text" id="new-song-title" placeholder="e.g., Yahoodhiyayile Oru Gramathil" />
-          </div>
-          <div class="form-group">
-            <label for="new-song-submitter">Your Name (Optional)</label>
-            <input type="text" id="new-song-submitter" placeholder="e.g., Jimmy" />
-          </div>
-        </div>
+
+        <!-- Step 1: Title (Always First) -->
         <div class="form-group">
-          <label for="new-song-audio">🎵 Karaoke Audio / YouTube URL (Optional — Plays Audio Only)</label>
-          <input type="url" id="new-song-audio" placeholder="https://youtu.be/... or https://.../karaoke.mp3" />
+          <label for="new-song-title">Song Title *</label>
+          <input type="text" id="new-song-title" placeholder="e.g., Yahoodhiyayile Oru Gramathil" autocomplete="off" />
         </div>
+
+        <!-- Step 2: Color Group Swatches (1-Tap) -->
         <div class="form-group">
-          <label>🎨 Color Group (Optional)</label>
+          <label>🎨 Color Group <span class="label-opt">(Optional)</span></label>
           <input type="hidden" id="new-song-color" value="" />
           <div class="song-color-picker" id="song-color-picker" role="radiogroup" aria-label="Song Color Group">
             <button type="button" class="song-swatch active" data-song-color="" onclick="selectSongColor('')"><span class="swatch-dot swatch-none"></span>None</button>
@@ -439,14 +433,54 @@
             <button type="button" class="song-swatch" data-song-color="purple" onclick="selectSongColor('purple')"><span class="swatch-dot swatch-purple"></span>Purple</button>
           </div>
         </div>
+
+        <!-- Step 3: Lyrics with Live Meta & 1-Tap Clean -->
         <div class="form-group">
-          <label for="new-song-lyrics">Lyrics</label>
-          <textarea id="new-song-lyrics" placeholder="Paste or fetch lyrics above..."></textarea>
+          <div class="song-lyrics-label-row">
+            <label for="new-song-lyrics" style="margin-bottom: 0;">Lyrics *</label>
+            <div class="song-lyrics-tools">
+              <span id="song-lyrics-meta" class="song-lyrics-meta">0 lines</span>
+              <button type="button" class="mini-btn" onclick="cleanEditorLyricsNow()" title="Auto-fix Malayalam dotted circles, singer cues &amp; blank lines">✨ Clean</button>
+            </div>
+          </div>
+          <textarea id="new-song-lyrics" class="song-editor-textarea" placeholder="Paste or type Malayalam / English lyrics here..." oninput="updateSongEditorMeta()"></textarea>
         </div>
-        <div id="song-submit-note" class="helper-text" style="margin-bottom: 6px;"></div>
-        <div class="modal-footer">
-          <button class="btn-full btn-secondary" onclick="toggleAddSongPanel()">Cancel</button>
-          <button id="btn-save-song" class="btn-full btn-save" onclick="saveNewSong()">Save to Songbook</button>
+
+        <!-- Step 4: Collapsible Optional Extras (URL Import, Karaoke Audio, Member Name) -->
+        <div class="song-extras-box">
+          <button type="button" class="song-extras-toggle" id="btn-song-extras-toggle" onclick="toggleSongExtras()" aria-expanded="false">
+            <span id="song-extras-summary">🔗 Import URL &amp; 🎵 Karaoke Track (Optional)</span>
+            <span id="song-extras-arrow" class="song-extras-arrow">▸</span>
+          </button>
+          <div id="song-extras-body" class="song-extras-body" style="display: none;">
+            <div class="form-group">
+              <label for="new-song-url">🔗 Import from madely.us / Lyrics URL</label>
+              <div style="display: flex; gap: 8px;">
+                <input type="url" id="new-song-url" placeholder="https://madely.us/lyrics/..." style="flex: 1;" />
+                <button type="button" id="btn-fetch-lyrics" class="btn-full btn-save" onclick="fetchLyricsFromUrl()" style="flex: 0 0 auto; min-width: 82px;">Fetch</button>
+              </div>
+              <div id="fetch-lyrics-status" class="helper-text">Auto-extracts Title, Lyrics &amp; Karaoke Track if available.</div>
+            </div>
+
+            <div class="form-group">
+              <div class="song-lyrics-label-row">
+                <label for="new-song-audio" style="margin-bottom: 0;">🎵 Karaoke Audio / YouTube URL</label>
+                <span id="song-audio-status" class="song-audio-status"></span>
+              </div>
+              <input type="url" id="new-song-audio" placeholder="https://youtu.be/... or https://.../karaoke.mp3" oninput="updateSongAudioStatus()" />
+            </div>
+
+            <div class="form-group" id="song-submitter-group" style="margin-bottom: 0;">
+              <label for="new-song-submitter">👤 Your Name <span class="label-opt">(For Coordinator Approval)</span></label>
+              <input type="text" id="new-song-submitter" placeholder="e.g., Jimmy" />
+            </div>
+          </div>
+        </div>
+
+        <div id="song-submit-note" class="helper-text" style="margin: 8px 0 6px;"></div>
+        <div class="modal-footer" style="margin-top: 8px;">
+          <button type="button" class="btn-full btn-secondary" onclick="closeAddSongPanel()">Cancel</button>
+          <button type="button" id="btn-save-song" class="btn-full btn-save" onclick="saveNewSong()">Save to Songbook</button>
         </div>
       </div>
 
@@ -1073,9 +1107,9 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./supabase-config.js?v=73" charset="UTF-8"></script>
-  <script src="./optimizer.js?v=73" charset="UTF-8"></script>
-  <script src="./songbook.js?v=73" charset="UTF-8"></script>
-  <script src="./app.js?v=73" charset="UTF-8"></script>
+  <script src="./supabase-config.js?v=74" charset="UTF-8"></script>
+  <script src="./optimizer.js?v=74" charset="UTF-8"></script>
+  <script src="./songbook.js?v=74" charset="UTF-8"></script>
+  <script src="./app.js?v=74" charset="UTF-8"></script>
 </body>
 </html>
