@@ -70,6 +70,12 @@ window.CarolSongbook = (function () {
       navigator.mediaSession.setActionHandler("seekto", (details) => {
         if (details && typeof details.seekTime === "number") seekTo(details.seekTime);
       });
+      navigator.mediaSession.setActionHandler("seekbackward", (details) => {
+        skipBy(-(details && details.seekOffset ? details.seekOffset : 10));
+      });
+      navigator.mediaSession.setActionHandler("seekforward", (details) => {
+        skipBy(details && details.seekOffset ? details.seekOffset : 10);
+      });
     } catch (e) {}
   }
 
@@ -310,6 +316,27 @@ window.CarolSongbook = (function () {
     }
     if (mode === "html5" && audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
       audioEl.currentTime = Math.min(audioEl.duration, targetSec);
+      syncAudioUI();
+    }
+  }
+
+  function skipBy(deltaSec) {
+    const delta = Number(deltaSec) || 0;
+    if (!delta) return;
+    if (mode === "youtube" && ytPlayer && ytReady) {
+      try {
+        const cur = Number(ytPlayer.getCurrentTime()) || 0;
+        const dur = Number(ytPlayer.getDuration()) || 0;
+        const next = dur > 0 ? Math.min(dur, Math.max(0, cur + delta)) : Math.max(0, cur + delta);
+        ytPlayer.seekTo(next, true);
+        syncAudioUI();
+      } catch (e) {}
+      return;
+    }
+    if (mode === "html5" && audioEl) {
+      const cur = Number.isFinite(audioEl.currentTime) ? audioEl.currentTime : 0;
+      const dur = Number.isFinite(audioEl.duration) && audioEl.duration > 0 ? audioEl.duration : 0;
+      audioEl.currentTime = dur > 0 ? Math.min(dur, Math.max(0, cur + delta)) : Math.max(0, cur + delta);
       syncAudioUI();
     }
   }
@@ -679,6 +706,7 @@ window.CarolSongbook = (function () {
     stopAudio,
     togglePlay,
     seekTo,
+    skipBy,
     fetchFromUrl,
     cleanLyrics,
     getActiveIdx: () => activeIdx,

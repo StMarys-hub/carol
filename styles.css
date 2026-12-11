@@ -1572,20 +1572,41 @@ html.light-theme .metric-chip-group { color: #B45309; }
 .karaoke-bar {
   display: none;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   background: var(--bg-surface-elevated);
   border: 1.5px solid var(--accent-gold);
   border-radius: var(--radius-md);
-  padding: 8px 10px;
+  padding: 7px 9px;
   margin-bottom: 10px;
+}
+.karaoke-skip-btn {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: 99px;
+  padding: 5px 8px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.karaoke-skip-btn:hover {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+.karaoke-skip-btn:active {
+  transform: scale(0.95);
 }
 .karaoke-play-btn {
   background: var(--accent-gold);
   color: #000000;
   border: none;
   border-radius: 99px;
-  padding: 6px 12px;
-  font-size: 0.8rem;
+  padding: 6px 11px;
+  font-size: 0.78rem;
   font-weight: 900;
   cursor: pointer;
   flex-shrink: 0;
@@ -1593,6 +1614,7 @@ html.light-theme .metric-chip-group { color: #B45309; }
 }
 .karaoke-scrubber {
   flex: 1;
+  min-width: 56px;
   accent-color: var(--accent-gold);
   cursor: pointer;
 }
