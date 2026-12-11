@@ -25,7 +25,7 @@
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=78" />
+  <link rel="stylesheet" href="./styles.css?v=79" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -492,6 +492,7 @@
         <button type="button" class="karaoke-skip-btn" onclick="CarolSongbook.skipBy(-10)" title="Back 10 seconds" aria-label="Skip back 10 seconds">-10s</button>
         <button type="button" id="karaoke-play-btn" class="karaoke-play-btn" onclick="CarolSongbook.togglePlay()">▶ Play</button>
         <button type="button" class="karaoke-skip-btn" onclick="CarolSongbook.skipBy(10)" title="Forward 10 seconds" aria-label="Skip forward 10 seconds">+10s</button>
+        <button type="button" id="karaoke-speed-btn" class="karaoke-skip-btn" onclick="CarolSongbook.cycleSpeed()" title="Playback speed (1x / 1.25x / 1.5x)" aria-label="Playback speed">1x</button>
         <input id="karaoke-scrubber" class="karaoke-scrubber" type="range" min="0" max="100" value="0" oninput="CarolSongbook.seekTo(this.value)" aria-label="Karaoke track position" />
         <span id="karaoke-time" class="karaoke-time">0:00 / 0:00</span>
       </div>
@@ -1140,9 +1141,9 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./supabase-config.js?v=78" charset="UTF-8"></script>
-  <script src="./optimizer.js?v=78" charset="UTF-8"></script>
-  <script src="./songbook.js?v=78" charset="UTF-8"></script>
-  <script src="./app.js?v=78" charset="UTF-8"></script>
+  <script src="./supabase-config.js?v=79" charset="UTF-8"></script>
+  <script src="./optimizer.js?v=79" charset="UTF-8"></script>
+  <script src="./songbook.js?v=79" charset="UTF-8"></script>
+  <script src="./app.js?v=79" charset="UTF-8"></script>
 </body>
 </html>

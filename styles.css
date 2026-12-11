@@ -1600,6 +1600,16 @@ html.light-theme .metric-chip-group { color: #B45309; }
 .karaoke-skip-btn:active {
   transform: scale(0.95);
 }
+.karaoke-skip-btn.speed-fast {
+  background: rgba(245, 197, 66, 0.2);
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+html.light-theme .karaoke-skip-btn.speed-fast {
+  background: rgba(180, 83, 9, 0.14);
+  border-color: #B45309;
+  color: #92400E;
+}
 .karaoke-play-btn {
   background: var(--accent-gold);
   color: #000000;

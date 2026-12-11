@@ -45,6 +45,29 @@ window.CarolSongbook = (function () {
   let ytApiLoading = false;
   let ytPendingPlay = false;
   let ytPollId = null;
+  const SPEED_STEPS = [1, 1.25, 1.5];
+  let playbackSpeed = 1;
+
+  function applyPlaybackSpeed() {
+    if (audioEl) {
+      try { audioEl.playbackRate = playbackSpeed; } catch (e) {}
+    }
+    if (ytPlayer && ytReady && typeof ytPlayer.setPlaybackRate === "function") {
+      try { ytPlayer.setPlaybackRate(playbackSpeed); } catch (e) {}
+    }
+    const btn = document.getElementById("karaoke-speed-btn");
+    if (btn) {
+      btn.textContent = `${playbackSpeed}x`;
+      btn.classList.toggle("speed-fast", playbackSpeed > 1);
+    }
+  }
+
+  function cycleSpeed() {
+    const idx = SPEED_STEPS.indexOf(playbackSpeed);
+    playbackSpeed = SPEED_STEPS[(idx + 1) % SPEED_STEPS.length];
+    applyPlaybackSpeed();
+    window.showToast && window.showToast(`Karaoke speed: ${playbackSpeed}x`);
+  }
 
   function updateMediaSession(isPlaying) {
     if (!("mediaSession" in navigator)) return;
@@ -132,6 +155,7 @@ window.CarolSongbook = (function () {
     if (ytPlayer && ytReady) {
       try {
         ytPlayer.cueVideoById(videoId);
+        applyPlaybackSpeed();
         if (ytPendingPlay) {
           ytPendingPlay = false;
           ytPlayer.playVideo();
@@ -157,6 +181,7 @@ window.CarolSongbook = (function () {
       events: {
         onReady: () => {
           ytReady = true;
+          applyPlaybackSpeed();
           if (ytPendingPlay) {
             ytPendingPlay = false;
             try { ytPlayer.playVideo(); } catch (e) {}
@@ -295,6 +320,7 @@ window.CarolSongbook = (function () {
       const a = ensureHtml5Audio();
       if (!a.src) return;
       if (a.paused) {
+        applyPlaybackSpeed();
         a.play().catch(() => {
           window.showToast && window.showToast("Could not play karaoke track");
         });
@@ -590,6 +616,8 @@ window.CarolSongbook = (function () {
 
   function select(idx) {
     stopAudio();
+    playbackSpeed = 1;
+    applyPlaybackSpeed();
     activeIdx = idx;
     if (window.renderCurrentSongbook) window.renderCurrentSongbook();
   }
@@ -707,6 +735,7 @@ window.CarolSongbook = (function () {
     togglePlay,
     seekTo,
     skipBy,
+    cycleSpeed,
     fetchFromUrl,
     cleanLyrics,
     getActiveIdx: () => activeIdx,
