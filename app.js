@@ -2977,6 +2977,7 @@ function openSongbookModal() {
 
 function closeSongbookModal() {
   window.CarolSongbook.stopAudio();
+  if (window.CarolSongbook.clearSearch) window.CarolSongbook.clearSearch(true);
   closeModal("songbook-modal");
 }
 

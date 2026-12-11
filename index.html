@@ -25,7 +25,7 @@
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=70" />
+  <link rel="stylesheet" href="./styles.css?v=71" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -382,6 +382,9 @@
           <button class="icon-btn" onclick="CarolSongbook.adjustFont(-0.12)" title="Smaller text">A-</button>
           <button class="icon-btn" onclick="CarolSongbook.adjustFont(0.12)" title="Larger text">A+</button>
           <button class="icon-btn" onclick="openSongbookPrintModal()" title="Print Songbook" aria-label="Print Songbook">🖨️</button>
+          <button type="button" id="btn-song-search" class="icon-btn" onclick="CarolSongbook.toggleSearch()" title="Search songs by #, title, or lyrics" aria-label="Search songs" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+          </button>
         </div>
         <div class="song-font-btns">
           <button id="btn-edit-song" class="icon-btn" onclick="openEditCurrentSong()" title="Edit Song / Audio URL" style="display: none;">✏️ Edit</button>
@@ -440,6 +443,21 @@
         <button id="karaoke-play-btn" class="karaoke-play-btn" onclick="CarolSongbook.togglePlay()">▶ Play</button>
         <input id="karaoke-scrubber" class="karaoke-scrubber" type="range" min="0" max="100" value="0" oninput="CarolSongbook.seekTo(this.value)" aria-label="Karaoke track position" />
         <span id="karaoke-time" class="karaoke-time">0:00 / 0:00</span>
+      </div>
+
+      <div id="song-search-bar" class="song-search-bar" style="display: none;">
+        <svg class="song-search-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+        <input
+          type="search"
+          id="song-search-input"
+          class="song-search-input"
+          placeholder="Search #, title, or lyrics (ML / EN)…"
+          autocomplete="off"
+          oninput="CarolSongbook.setSearch(this.value)"
+          onkeydown="CarolSongbook.onSearchKeydown(event)"
+        />
+        <span id="song-search-count" class="song-search-count"></span>
+        <button type="button" class="song-search-clear" onclick="CarolSongbook.clearSearch(true)" title="Close search" aria-label="Close search">✕</button>
       </div>
 
       <div id="song-tabs" class="song-tabs"></div>
@@ -1040,9 +1058,9 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./supabase-config.js?v=70" charset="UTF-8"></script>
-  <script src="./optimizer.js?v=70" charset="UTF-8"></script>
-  <script src="./songbook.js?v=70" charset="UTF-8"></script>
-  <script src="./app.js?v=70" charset="UTF-8"></script>
+  <script src="./supabase-config.js?v=71" charset="UTF-8"></script>
+  <script src="./optimizer.js?v=71" charset="UTF-8"></script>
+  <script src="./songbook.js?v=71" charset="UTF-8"></script>
+  <script src="./app.js?v=71" charset="UTF-8"></script>
 </body>
 </html>
