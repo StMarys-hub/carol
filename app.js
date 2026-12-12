@@ -471,6 +471,7 @@ function showLockScreen(msg) {
   document.getElementById("dashboard-view").style.display = "none";
   document.getElementById("unlocked-header-stats").style.display = "none";
   document.getElementById("ward-instructions-banner").classList.remove("visible");
+  schedulePinnedBannerExpiry(null);
   document.getElementById("lock-error").textContent = msg || "";
   setOfflineBanner(false);
   updateWardHeaderLabels();
@@ -504,10 +505,20 @@ function subscribeRealtime() {
     })
     .on("broadcast", { event: "broadcast_alert" }, (payload) => {
       const p = payload && payload.payload;
-      if (!p || p.ward_id !== activeWardId || !p.message) return;
+      if (!p || p.ward_id !== activeWardId) return;
+      if (p.clear_banner) {
+        if (wardPayload && wardPayload.ward_settings) {
+          wardPayload.ward_settings.instructions_banner = "";
+          localStorage.setItem(keyOfflineRoute(activeWardId), JSON.stringify(wardPayload));
+        }
+        render();
+        return;
+      }
+      if (!p.message) return;
       showLiveBroadcastPopup(p.message, p.sent_at);
       if (p.pinned && wardPayload && wardPayload.ward_settings) {
-        wardPayload.ward_settings.instructions_banner = p.message;
+        wardPayload.ward_settings.instructions_banner = encodePinnedBanner(p.message, p.expires_at || null);
+        localStorage.setItem(keyOfflineRoute(activeWardId), JSON.stringify(wardPayload));
         render();
       }
     })
@@ -1945,11 +1956,45 @@ function render() {
 
   const settings = wardPayload.ward_settings || {};
   const bannerEl = document.getElementById("ward-instructions-banner");
-  if (settings.instructions_banner && settings.instructions_banner.trim()) {
-    document.getElementById("ward-instructions-text").textContent = `📌 ${settings.instructions_banner}`;
+  const controlsEl = document.getElementById("pinned-banner-controls");
+  const expiryEl = document.getElementById("ward-instructions-expiry");
+  const parsedBanner = parsePinnedBanner(settings.instructions_banner);
+  const isCoordUnlocked = adminSession.unlocked && adminSession.wardId === activeWardId;
+
+  if (parsedBanner.expired) {
+    settings.instructions_banner = "";
+    localStorage.setItem(keyOfflineRoute(activeWardId), JSON.stringify(wardPayload));
+    if (isCoordUnlocked && sbClient) {
+      sbClient.rpc("admin_save_ward_settings", {
+        p_ward_id: activeWardId,
+        p_admin_code: adminSession.code,
+        p_settings: { ...settings, instructions_banner: "" }
+      }).catch(() => {});
+    }
+  }
+
+  if (parsedBanner.text) {
+    document.getElementById("ward-instructions-text").textContent = `📌 ${parsedBanner.text}`;
+    if (controlsEl) {
+      controlsEl.style.display = isCoordUnlocked ? "inline-flex" : "none";
+    }
+    if (expiryEl) {
+      if (isCoordUnlocked && parsedBanner.expiresAtMs) {
+        const remMins = Math.max(1, Math.ceil((parsedBanner.expiresAtMs - Date.now()) / 60000));
+        expiryEl.textContent = `Hides in ${formatDriveDuration(remMins)}`;
+        expiryEl.title = `Auto-clears at ${minutesToTimeStr(new Date(parsedBanner.expiresAtMs).getHours() * 60 + new Date(parsedBanner.expiresAtMs).getMinutes())}`;
+        expiryEl.style.display = "inline";
+      } else {
+        expiryEl.style.display = "none";
+      }
+    }
     bannerEl.classList.add("visible");
+    schedulePinnedBannerExpiry(parsedBanner.expiresAtMs);
   } else {
     bannerEl.classList.remove("visible");
+    if (controlsEl) controlsEl.style.display = "none";
+    if (expiryEl) expiryEl.style.display = "none";
+    schedulePinnedBannerExpiry(null);
   }
 
   const days = getDays();
@@ -4654,7 +4699,7 @@ function populateAdminControls() {
   if (bufInput) bufInput.value = parseBufferMins(s.drive_buffer_mins, 5);
   document.getElementById("adm-coord-name").value = s.coordinator_name || "";
   document.getElementById("adm-coord-phone").value = s.coordinator_phone || "";
-  document.getElementById("adm-banner").value = s.instructions_banner || "";
+  document.getElementById("adm-banner").value = parsePinnedBanner(s.instructions_banner).text || "";
 
   renderOptimizerList();
   renderAdminSeasonsAndDays();
@@ -5520,7 +5565,59 @@ async function saveAdminWardSettings() {
   }
 }
 
-// ---------- Live Message Broadcast Popup ----------
+// ---------- Live Message Broadcast Popup & Auto-Expiring Pinned Banner ----------
+
+let broadcastExpiryMins = 30;
+let pinnedBannerExpiryTimer = null;
+
+function parsePinnedBanner(raw) {
+  const str = String(raw || "").trim();
+  if (!str) return { text: "", expiresAtMs: null, expired: false };
+  const m = str.match(/\s*\[\[exp:(\d{10,16})\]\]\s*$/);
+  if (!m) return { text: str, expiresAtMs: null, expired: false };
+  const text = str.slice(0, m.index).trim();
+  const expiresAtMs = Number(m[1]);
+  if (Number.isFinite(expiresAtMs) && Date.now() >= expiresAtMs) {
+    return { text: "", expiresAtMs: null, expired: true };
+  }
+  return { text, expiresAtMs: Number.isFinite(expiresAtMs) ? expiresAtMs : null, expired: false };
+}
+
+function encodePinnedBanner(text, expiresAtMs) {
+  const clean = String(text || "").replace(/\s*\[\[exp:\d{10,16}\]\]\s*$/g, "").trim();
+  if (!clean) return "";
+  if (expiresAtMs && Number.isFinite(Number(expiresAtMs))) {
+    return `${clean} [[exp:${Math.round(Number(expiresAtMs))}]]`;
+  }
+  return clean;
+}
+
+function schedulePinnedBannerExpiry(expiresAtMs) {
+  if (pinnedBannerExpiryTimer) {
+    clearTimeout(pinnedBannerExpiryTimer);
+    pinnedBannerExpiryTimer = null;
+  }
+  if (!expiresAtMs) return;
+  const delayMs = Math.max(1000, expiresAtMs - Date.now() + 250);
+  // Refresh countdown chip every minute or immediately on expiration
+  const stepMs = Math.min(delayMs, 60000);
+  pinnedBannerExpiryTimer = setTimeout(() => {
+    render();
+  }, stepMs);
+}
+
+function setBroadcastExpiryMins(mins) {
+  broadcastExpiryMins = Math.max(0, Number(mins) || 0);
+  document.querySelectorAll("#broadcast-expiry-wrap [data-exp-mins]").forEach((btn) => {
+    btn.classList.toggle("active", Number(btn.getAttribute("data-exp-mins")) === broadcastExpiryMins);
+  });
+}
+
+function toggleBroadcastExpiryRow() {
+  const checked = Boolean(document.getElementById("broadcast-pin-banner")?.checked);
+  const wrap = document.getElementById("broadcast-expiry-wrap");
+  if (wrap) wrap.style.display = checked ? "block" : "none";
+}
 
 function openBroadcastModal() {
   if (!adminSession.unlocked || adminSession.wardId !== activeWardId) {
@@ -5530,7 +5627,54 @@ function openBroadcastModal() {
   }
   document.getElementById("broadcast-text-input").value = "";
   document.getElementById("broadcast-pin-banner").checked = true;
+  setBroadcastExpiryMins(broadcastExpiryMins);
+  toggleBroadcastExpiryRow();
+
+  const curBanner = parsePinnedBanner(wardPayload && wardPayload.ward_settings && wardPayload.ward_settings.instructions_banner);
+  const curBox = document.getElementById("broadcast-current-pinned-box");
+  const curTxt = document.getElementById("broadcast-current-pinned-text");
+  if (curBox && curTxt) {
+    if (curBanner.text) {
+      curTxt.textContent = `📌 Active: ${curBanner.text}`;
+      curBox.style.display = "flex";
+    } else {
+      curBox.style.display = "none";
+    }
+  }
   document.getElementById("broadcast-modal").classList.add("open");
+}
+
+async function clearPinnedBroadcast(fromModal = false) {
+  if (!adminSession.unlocked || adminSession.wardId !== activeWardId) {
+    return showToast("🔐 Unlock Coordinator mode to clear pinned banner");
+  }
+  if (wardPayload) {
+    if (!wardPayload.ward_settings) wardPayload.ward_settings = {};
+    wardPayload.ward_settings.instructions_banner = "";
+    localStorage.setItem(keyOfflineRoute(activeWardId), JSON.stringify(wardPayload));
+  }
+  const admBanner = document.getElementById("adm-banner");
+  if (admBanner) admBanner.value = "";
+
+  if (realtimeChannel) {
+    realtimeChannel.send({
+      type: "broadcast",
+      event: "broadcast_alert",
+      payload: { ward_id: activeWardId, clear_banner: true }
+    });
+  }
+  if (sbClient && wardPayload) {
+    await sbClient.rpc("admin_save_ward_settings", {
+      p_ward_id: activeWardId,
+      p_admin_code: adminSession.code,
+      p_settings: { ...(wardPayload.ward_settings || {}), instructions_banner: "" }
+    });
+  }
+  const curBox = document.getElementById("broadcast-current-pinned-box");
+  if (curBox) curBox.style.display = "none";
+  render();
+  if (fromModal) closeModal("broadcast-modal");
+  showToast("Pinned announcement cleared across all devices!");
 }
 
 function setBroadcastPreset(text) {
@@ -5552,6 +5696,8 @@ async function sendBroadcastMessage() {
   if (!message) return showToast("Type a message first");
 
   const sentAt = new Date().toISOString();
+  const expiresAtMs = pinBanner && broadcastExpiryMins > 0 ? Date.now() + broadcastExpiryMins * 60000 : null;
+  const encodedBanner = encodePinnedBanner(message, expiresAtMs);
 
   // Broadcast live via Supabase Realtime to all connected carolers in this ward
   if (realtimeChannel) {
@@ -5562,21 +5708,22 @@ async function sendBroadcastMessage() {
         ward_id: activeWardId,
         message,
         pinned: pinBanner,
+        expires_at: expiresAtMs,
         sent_at: sentAt
       }
     });
   }
 
-  // If Admin is unlocked & pin checked, persist banner in ward_settings
+  // If Admin is unlocked & pin checked, persist banner (with optional auto-clear expiry) in ward_settings
   if (pinBanner && wardPayload) {
     if (!wardPayload.ward_settings) wardPayload.ward_settings = {};
-    wardPayload.ward_settings.instructions_banner = message;
+    wardPayload.ward_settings.instructions_banner = encodedBanner;
     localStorage.setItem(keyOfflineRoute(activeWardId), JSON.stringify(wardPayload));
     if (adminSession.unlocked && adminSession.wardId === activeWardId && sbClient) {
       await sbClient.rpc("admin_save_ward_settings", {
         p_ward_id: activeWardId,
         p_admin_code: adminSession.code,
-        p_settings: { ...wardPayload.ward_settings, instructions_banner: message }
+        p_settings: { ...wardPayload.ward_settings, instructions_banner: encodedBanner }
       });
     }
     render();
@@ -5584,7 +5731,11 @@ async function sendBroadcastMessage() {
 
   closeModal("broadcast-modal");
   showLiveBroadcastPopup(message, sentAt);
-  showToast("📢 Broadcast sent to all connected devices!");
+  showToast(
+    pinBanner && expiresAtMs
+      ? `📢 Broadcast sent (auto-clears in ${formatDriveDuration(broadcastExpiryMins)})!`
+      : "📢 Broadcast sent to all connected devices!"
+  );
 }
 
 function generateRandomPin() {

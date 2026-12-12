@@ -25,7 +25,7 @@
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=79" />
+  <link rel="stylesheet" href="./styles.css?v=80" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -178,8 +178,14 @@
       </div>
 
       <!-- Optional Pinned Ward Instructions Banner -->
-      <div id="ward-instructions-banner" class="status-banner info">
-        <span id="ward-instructions-text"></span>
+      <div id="ward-instructions-banner" class="status-banner info pinned-broadcast-banner">
+        <div class="pinned-banner-main">
+          <span id="ward-instructions-text"></span>
+        </div>
+        <div id="pinned-banner-controls" class="pinned-banner-controls" style="display: none;">
+          <span id="ward-instructions-expiry" class="pinned-expiry-meta" style="display: none;"></span>
+          <button type="button" id="btn-clear-pinned-banner" class="pinned-clear-btn" onclick="clearPinnedBroadcast()" title="Clear pinned announcement for everyone">✕ Clear</button>
+        </div>
       </div>
 
       <!-- Unlocked Dashboard Header Controls -->
@@ -882,13 +888,30 @@
         <label for="broadcast-text-input">Announcement Message</label>
         <textarea id="broadcast-text-input" style="min-height: 90px; font-family: inherit;" placeholder="Type a live message for all carolers..."></textarea>
       </div>
-      <label style="display: flex; align-items: center; gap: 8px; font-size: 0.82rem; margin-bottom: 8px;">
-        <input type="checkbox" id="broadcast-pin-banner" checked style="width: auto;" />
+      <label style="display: flex; align-items: center; gap: 8px; font-size: 0.84rem; margin-bottom: 8px; cursor: pointer;">
+        <input type="checkbox" id="broadcast-pin-banner" checked onchange="toggleBroadcastExpiryRow()" style="width: auto;" />
         Also pin to top announcement banner
       </label>
+
+      <div id="broadcast-expiry-wrap" class="broadcast-expiry-wrap">
+        <div class="sb-opt-label" style="margin-bottom: 5px;">⏱️ Auto-Clear Pinned Banner After</div>
+        <div class="broadcast-expiry-pills" role="radiogroup" aria-label="Auto-clear pinned banner duration">
+          <button type="button" class="expiry-pill" data-exp-mins="15" onclick="setBroadcastExpiryMins(15)">15m</button>
+          <button type="button" class="expiry-pill active" data-exp-mins="30" onclick="setBroadcastExpiryMins(30)">30m</button>
+          <button type="button" class="expiry-pill" data-exp-mins="60" onclick="setBroadcastExpiryMins(60)">1 hr</button>
+          <button type="button" class="expiry-pill" data-exp-mins="120" onclick="setBroadcastExpiryMins(120)">2 hr</button>
+          <button type="button" class="expiry-pill" data-exp-mins="0" onclick="setBroadcastExpiryMins(0)">Manual</button>
+        </div>
+      </div>
+
+      <div id="broadcast-current-pinned-box" class="broadcast-current-box" style="display: none;">
+        <span id="broadcast-current-pinned-text" class="broadcast-current-text"></span>
+        <button type="button" class="mini-btn danger" onclick="clearPinnedBroadcast(true)">🗑️ Clear Banner</button>
+      </div>
+
       <div class="modal-footer">
-        <button class="btn-full btn-secondary" onclick="closeModal('broadcast-modal')">Cancel</button>
-        <button class="btn-full btn-gold" onclick="sendBroadcastMessage()">📢 Send Broadcast Now</button>
+        <button type="button" class="btn-full btn-secondary" onclick="closeModal('broadcast-modal')">Cancel</button>
+        <button type="button" class="btn-full btn-gold" onclick="sendBroadcastMessage()">📢 Send Broadcast Now</button>
       </div>
     </div>
   </div>
@@ -1141,9 +1164,9 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./supabase-config.js?v=79" charset="UTF-8"></script>
-  <script src="./optimizer.js?v=79" charset="UTF-8"></script>
-  <script src="./songbook.js?v=79" charset="UTF-8"></script>
-  <script src="./app.js?v=79" charset="UTF-8"></script>
+  <script src="./supabase-config.js?v=80" charset="UTF-8"></script>
+  <script src="./optimizer.js?v=80" charset="UTF-8"></script>
+  <script src="./songbook.js?v=80" charset="UTF-8"></script>
+  <script src="./app.js?v=80" charset="UTF-8"></script>
 </body>
 </html>
