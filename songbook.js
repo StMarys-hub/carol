@@ -510,6 +510,7 @@ window.CarolSongbook = (function () {
     const boxEl = document.getElementById("song-lyrics-box");
     const editBtn = document.getElementById("btn-edit-song");
     const delBtn = document.getElementById("btn-delete-song");
+    const manglishBtn = document.getElementById("btn-manglish-song");
     const karaokeBar = document.getElementById("karaoke-player-bar");
     const countEl = document.getElementById("song-search-count");
 
@@ -573,6 +574,13 @@ window.CarolSongbook = (function () {
       boxEl.textContent = cleanLyrics(current.lyrics || "");
     }
 
+    if (manglishBtn) {
+      const hasMl =
+        window.MalayalamToManglish &&
+        typeof window.MalayalamToManglish.hasMalayalam === "function" &&
+        window.MalayalamToManglish.hasMalayalam(`${current.title || ""}\n${current.lyrics || ""}`);
+      manglishBtn.style.display = hasMl ? "inline-flex" : "none";
+    }
     if (editBtn) {
       // Allow both Admins AND regular ward members to edit any song & submit for approval
       editBtn.style.display = "inline-flex";

@@ -2645,7 +2645,7 @@ function openSongbookHelpModal() {
     <div><strong style="color: var(--accent-gold);">1. Quick Search &amp; Color Filter (🔍):</strong> Tap <strong>🔍</strong> in the toolbar to open the floating song pills menu. Type a <strong>song #</strong> (e.g. <code>5</code>), <strong>title</strong>, or any word from <strong>Malayalam / English lyrics</strong> — or tap a <strong>color chip</strong> to view just that group. Tap any pill to jump straight to that song.</div>
     <div><strong style="color: var(--accent-sky);">2. Easy Reading &amp; Karaoke Audio (A-/A+):</strong> Tap <strong>A- / A+</strong> to resize lyrics comfortably. Songs with <strong>🎵</strong> automatically show an audio-only Karaoke play bar at the top (no video distractions).</div>
     <div><strong style="color: var(--accent-mint);">3. 1-Tap Print Studio (🖨️):</strong> Choose <strong>📖 All Songs</strong>, <strong>📄 This Song</strong> (1-page sheet), or <strong>✨ Pick &amp; Choose</strong> (custom checklist). Pick <strong>🌐 Both (ML + EN)</strong>, <strong>മലയാളം</strong>, or <strong>English</strong>, and choose <strong>Compact</strong>, <strong>12pt</strong>, or <strong>14pt Large Print</strong> for easy reading.</div>
-    <div><strong style="color: var(--accent-purple);">4. Add / Edit Songs &amp; Color Groups (+ Add / ✏️ Edit):</strong> Change a title, assign a <strong>🎨 Color Group</strong>, or tap <strong>✨ Clean</strong> above the lyrics box to auto-fix Malayalam spacing/dotted circles. Expand <strong>🔗 Import URL &amp; 🎵 Karaoke</strong> to fetch from a lyrics link or attach a YouTube/MP3 track.</div>
+    <div><strong style="color: var(--accent-purple);">4. Add / Edit, Color Groups &amp; അ→Aa Manglish (+ Add / ✏️ Edit):</strong> Change a title, assign a <strong>🎨 Color Group</strong>, or tap <strong>✨ Clean</strong> to auto-fix Malayalam spacing/dotted circles. On any Malayalam song, tap <strong>അ→Aa Manglish</strong> to convert it offline and save as a new Manglish song (or use <strong>Replace Lyrics / + Add Below</strong> with <strong>↩ Undo</strong> inside the editor).</div>
     ${
       isAdmin
         ? `<div><strong style="color: var(--accent-crimson-soft);">5. Coordinator Approvals &amp; Sync (🔓):</strong> Unlocked Coordinators publish edits immediately to all ward phones, can delete songs (synced across all devices), and can review member submissions in <strong>🔔 Pending Song Approvals</strong> at the top of the Songbook.</div>`
@@ -2983,10 +2983,12 @@ function normalizeLyricsFingerprint(raw) {
     window.CarolSongbook && window.CarolSongbook.cleanLyrics
       ? window.CarolSongbook.cleanLyrics(raw || "")
       : String(raw || "");
-  return cleaned
-    .toLowerCase()
-    .replace(/[\s.,!?;:'"()\-–—_…]+/g, "")
-    .slice(0, 80);
+  const compact = cleaned.toLowerCase().replace(/[\s.,!?;:'"()\-–—_…]+/g, "");
+  if (!compact) return "";
+  const hasMl = /[\u0D00-\u0D7F]/.test(compact);
+  const hasEn = /[a-z]/.test(compact);
+  const scriptTag = hasMl && hasEn ? "bi" : hasMl ? "ml" : "en";
+  return `${scriptTag}:${compact.length}:${compact.slice(0, 64)}:${compact.slice(-24)}`;
 }
 
 function removeSessionSongByMatch(title, idOrReplacesId) {
@@ -3082,6 +3084,7 @@ function openSongbookModal() {
 
 function closeSongbookModal() {
   window.CarolSongbook.stopAudio();
+  closeAddSongPanel();
   if (window.CarolSongbook.clearSearch) window.CarolSongbook.clearSearch(true);
   closeModal("songbook-modal");
 }
@@ -3095,9 +3098,249 @@ function selectSongColor(colorKey) {
   });
 }
 
-function encodeSongLangWithColor(colorKey) {
+function encodeSongLangWithColor(colorKey, baseLang) {
   const valid = ["emerald", "sky", "gold", "rose", "purple"].includes(colorKey) ? colorKey : "";
-  return valid ? `Custom|color:${valid}` : "Custom";
+  const base = (baseLang && String(baseLang).trim()) || "Custom";
+  return valid ? `${base}|color:${valid}` : base;
+}
+
+let manglishUndoState = null;
+
+function setManglishNotice(msg) {
+  const el = document.getElementById("song-manglish-notice");
+  if (!el) return;
+  if (msg) {
+    el.textContent = msg;
+    el.style.display = "block";
+  } else {
+    el.textContent = "";
+    el.style.display = "none";
+  }
+}
+
+function toggleManglishActionBar(forceState) {
+  const bar = document.getElementById("song-manglish-bar");
+  const triggerBtn = document.getElementById("btn-editor-manglish");
+  if (!bar) return;
+  const open = typeof forceState === "boolean" ? forceState : bar.style.display === "none";
+  if (open) {
+    const raw = document.getElementById("new-song-lyrics")?.value || "";
+    if (!window.MalayalamToManglish || !window.MalayalamToManglish.hasMalayalam(raw)) {
+      bar.style.display = "none";
+      if (triggerBtn) triggerBtn.setAttribute("aria-expanded", "false");
+      return showToast("No Malayalam text found to convert");
+    }
+  }
+  bar.style.display = open ? "flex" : "none";
+  if (triggerBtn) triggerBtn.setAttribute("aria-expanded", open ? "true" : "false");
+}
+
+function clearManglishUndo() {
+  manglishUndoState = null;
+  const undoBtn = document.getElementById("btn-editor-manglish-undo");
+  if (undoBtn) undoBtn.style.display = "none";
+}
+
+function checkSongTitleCollision() {
+  const warnEl = document.getElementById("song-title-collision-warn");
+  if (!warnEl) return;
+  const editId = (document.getElementById("edit-song-id")?.value || "").trim();
+  const title = (document.getElementById("new-song-title")?.value || "").trim().toLowerCase();
+  if (!title) {
+    warnEl.style.display = "none";
+    warnEl.textContent = "";
+    return;
+  }
+  const existing = getCombinedSongs().some(
+    (s) => (s.title || "").trim().toLowerCase() === title && (!editId || s.id !== editId)
+  );
+  if (existing) {
+    warnEl.textContent = "⚠ A song with this exact title already exists. Rename it (e.g., add '(Manglish)') to keep both songs.";
+    warnEl.style.display = "block";
+  } else {
+    warnEl.style.display = "none";
+    warnEl.textContent = "";
+  }
+}
+
+function makeUniqueManglishTitle(baseTitle) {
+  const existingTitles = new Set(getCombinedSongs().map((s) => (s.title || "").trim().toLowerCase()));
+  const cleanBase = String(baseTitle || "").trim() || "Untitled Song";
+  if (!existingTitles.has(cleanBase.toLowerCase())) return cleanBase;
+  const stem = cleanBase.replace(/\s*\(Manglish(?:\s+\d+)?\)\s*$/i, "").trim() || cleanBase;
+  const withTag = `${stem} (Manglish)`;
+  if (!existingTitles.has(withTag.toLowerCase())) return withTag;
+  let n = 2;
+  while (existingTitles.has(`${stem} (Manglish ${n})`.toLowerCase())) n++;
+  return `${stem} (Manglish ${n})`;
+}
+
+function convertCurrentSongToManglish() {
+  if (!window.MalayalamToManglish) return showToast("Manglish converter not loaded");
+  const songs = getCombinedSongs();
+  const idx = window.CarolSongbook.getActiveIdx();
+  const cur = songs[idx];
+  if (!cur) return;
+
+  const panel = document.getElementById("add-song-panel");
+  const existingDraft = (document.getElementById("new-song-lyrics")?.value || "").trim();
+  if (panel && panel.classList.contains("open") && existingDraft) {
+    if (!window.confirm("Replace your current unsaved editor draft with the Manglish conversion?")) {
+      return;
+    }
+  }
+
+  const rawLyrics = window.CarolSongbook.cleanLyrics(cur.lyrics || "");
+  const rawTitle = String(cur.title || "").trim();
+  if (!window.MalayalamToManglish.hasMalayalam(`${rawTitle}\n${rawLyrics}`)) {
+    return showToast("This song has no Malayalam text to convert");
+  }
+
+  const analysis = window.MalayalamToManglish.analyzeScript(rawLyrics);
+  const convertedLyrics = window.MalayalamToManglish.convertText(rawLyrics);
+  const titleHadMl = window.MalayalamToManglish.hasMalayalam(rawTitle);
+  const strippedRawTitle = rawTitle.replace(/\s*\(Manglish(?:\s+\d+)?\)\s*$/i, "").trim() || rawTitle;
+  const baseConvertedTitle = titleHadMl
+    ? window.MalayalamToManglish.convertTitle(rawTitle)
+    : `${strippedRawTitle} (Manglish)`;
+  const uniqueTitle = makeUniqueManglishTitle(baseConvertedTitle);
+
+  // Open editor in ADD mode (edit-song-id MUST be empty so the original Malayalam song stays intact)
+  panel.classList.add("open");
+  panel.classList.remove("editing-mode");
+  panel.dataset.convertMode = "1";
+  document.getElementById("edit-song-id").value = "";
+  const langBaseEl = document.getElementById("new-song-lang-base");
+  if (langBaseEl) langBaseEl.value = "Manglish";
+  document.getElementById("new-song-title").value = uniqueTitle;
+  document.getElementById("new-song-lyrics").value = convertedLyrics;
+  document.getElementById("new-song-audio").value = cur.karaoke_audio_url || "";
+  document.getElementById("new-song-url").value = cur.source_url || "";
+
+  const curColor = window.CarolSongbook && window.CarolSongbook.getSongColor ? window.CarolSongbook.getSongColor(cur) : "";
+  selectSongColor(curColor);
+  clearManglishUndo();
+  toggleManglishActionBar(false);
+
+  const badgeEl = document.getElementById("song-editor-badge");
+  const subEl = document.getElementById("song-editor-subtitle");
+  if (badgeEl) badgeEl.textContent = "അ→Aa New Manglish Song";
+  if (subEl) subEl.textContent = `From #${idx + 1} • ${rawTitle}`;
+
+  setManglishNotice(
+    analysis.isLikelyBilingual
+      ? "✨ Converted Malayalam lines to Manglish. Note: the source song already had English/Manglish lines — please review and trim any duplicates before saving."
+      : "✨ Auto-converted from Malayalam (offline). Review spellings, then tap Save to add as a new song — the original Malayalam song stays untouched."
+  );
+
+  const isAdmin = adminSession.unlocked && adminSession.wardId === activeWardId;
+  const subGroup = document.getElementById("song-submitter-group");
+  if (subGroup) subGroup.style.display = isAdmin ? "none" : "block";
+
+  setSongExtrasOpen(false);
+  updateSongEditorMeta();
+  updateSongAudioStatus();
+  checkSongTitleCollision();
+
+  const noteEl = document.getElementById("song-submit-note");
+  const btnEl = document.getElementById("btn-save-song");
+  if (noteEl && btnEl) {
+    if (isAdmin) {
+      noteEl.textContent = "Admin mode: Adds as a new Manglish song & syncs to all ward members.";
+      btnEl.textContent = "💾 Save Manglish Song";
+    } else {
+      noteEl.textContent = "Kept for your session & sent to your Ward Coordinator for approval.";
+      btnEl.textContent = "📤 Submit Manglish Song";
+    }
+  }
+
+  const sheet = document.querySelector("#songbook-modal .modal-sheet");
+  if (sheet) sheet.scrollTop = 0;
+  showToast("അ→Aa Converted to Manglish! Review & save as a new song.");
+}
+
+function convertEditorLyricsToManglish(mode) {
+  if (!window.MalayalamToManglish) return showToast("Manglish converter not loaded");
+  const ta = document.getElementById("new-song-lyrics");
+  const titleEl = document.getElementById("new-song-title");
+  const langBaseEl = document.getElementById("new-song-lang-base");
+  if (!ta) return;
+
+  const beforeLyrics = ta.value || "";
+  if (!window.MalayalamToManglish.hasMalayalam(beforeLyrics)) {
+    toggleManglishActionBar(false);
+    return showToast("No Malayalam text found to convert");
+  }
+
+  const beforeTitle = titleEl ? titleEl.value : "";
+  const beforeLangBase = langBaseEl ? langBaseEl.value : "Custom";
+
+  const cleaned = window.CarolSongbook.cleanLyrics(beforeLyrics);
+  const analysis = window.MalayalamToManglish.analyzeScript(cleaned);
+
+  if (mode === "append") {
+    const mlOnlyConverted = window.MalayalamToManglish.convertMalayalamLinesOnly(cleaned);
+    if (!mlOnlyConverted) {
+      toggleManglishActionBar(false);
+      return showToast("No Malayalam lines found to append");
+    }
+    ta.value = `${cleaned}\n\n${mlOnlyConverted}`;
+    if (langBaseEl) langBaseEl.value = "Custom";
+    setManglishNotice(
+      analysis.isLikelyBilingual
+        ? "✨ Added Manglish for Malayalam lines below. Note: lyrics already had English/Manglish lines — review for any duplicates."
+        : "✨ Added Manglish below Malayalam (supports bilingual Print Studio!). Tap ↩ Undo to revert."
+    );
+    showToast("✨ Added Manglish below Malayalam!");
+  } else {
+    const converted = window.MalayalamToManglish.convertText(cleaned);
+    ta.value = converted;
+    if (titleEl && window.MalayalamToManglish.hasMalayalam(beforeTitle)) {
+      const editId = (document.getElementById("edit-song-id")?.value || "").trim();
+      const convTitle = window.MalayalamToManglish.convertTitle(beforeTitle);
+      titleEl.value = editId ? convTitle : makeUniqueManglishTitle(convTitle);
+    }
+    if (langBaseEl) langBaseEl.value = "Manglish";
+    setManglishNotice(
+      analysis.isLikelyBilingual
+        ? "✨ Converted Malayalam lines to Manglish. Note: lyrics already had English/Manglish lines — review for any duplicates, or tap ↩ Undo."
+        : "✨ Converted to Manglish (offline). Review spellings before saving, or tap ↩ Undo to restore Malayalam."
+    );
+    showToast("✨ Converted lyrics to Manglish!");
+  }
+
+  manglishUndoState = {
+    title: beforeTitle,
+    lyrics: beforeLyrics,
+    langBase: beforeLangBase,
+    afterLyrics: ta.value
+  };
+
+  toggleManglishActionBar(false);
+  const undoBtn = document.getElementById("btn-editor-manglish-undo");
+  if (undoBtn) undoBtn.style.display = "inline-flex";
+  updateSongEditorMeta();
+  checkSongTitleCollision();
+}
+
+function undoManglishConversion() {
+  if (!manglishUndoState) return;
+  const ta = document.getElementById("new-song-lyrics");
+  const titleEl = document.getElementById("new-song-title");
+  const langBaseEl = document.getElementById("new-song-lang-base");
+  if (ta && manglishUndoState.afterLyrics && ta.value !== manglishUndoState.afterLyrics) {
+    if (!window.confirm("Discard your manual edits and restore the previous Malayalam lyrics?")) {
+      return;
+    }
+  }
+  if (ta) ta.value = manglishUndoState.lyrics;
+  if (titleEl) titleEl.value = manglishUndoState.title;
+  if (langBaseEl) langBaseEl.value = manglishUndoState.langBase || "Custom";
+  clearManglishUndo();
+  setManglishNotice("");
+  updateSongEditorMeta();
+  checkSongTitleCollision();
+  showToast("↩ Restored previous Malayalam lyrics");
 }
 
 function setSongExtrasOpen(open) {
@@ -3152,6 +3395,7 @@ function updateSongAudioStatus() {
 function updateSongEditorMeta() {
   const ta = document.getElementById("new-song-lyrics");
   const meta = document.getElementById("song-lyrics-meta");
+  const mlBtn = document.getElementById("btn-editor-manglish");
   if (!ta || !meta) return;
   const raw = ta.value || "";
   const lines = raw.split(/\r?\n/).filter((l) => l.trim().length > 0).length;
@@ -3159,6 +3403,14 @@ function updateSongEditorMeta() {
   const hasEn = /[A-Za-z]/.test(raw);
   const scriptTag = hasMl && hasEn ? "ML + EN" : hasMl ? "Malayalam" : hasEn ? "English" : "";
   meta.textContent = `${lines} ${lines === 1 ? "line" : "lines"}${scriptTag ? ` • ${scriptTag}` : ""}`;
+  if (mlBtn) {
+    const converterReady =
+      window.MalayalamToManglish && typeof window.MalayalamToManglish.hasMalayalam === "function";
+    mlBtn.style.display = converterReady && hasMl ? "inline-flex" : "none";
+  }
+  if (!hasMl) {
+    toggleManglishActionBar(false);
+  }
 }
 
 function cleanEditorLyricsNow() {
@@ -3176,28 +3428,47 @@ function closeAddSongPanel() {
   const panel = document.getElementById("add-song-panel");
   if (panel) {
     panel.classList.remove("open", "editing-mode");
+    delete panel.dataset.convertMode;
   }
+  const editIdEl = document.getElementById("edit-song-id");
+  if (editIdEl) editIdEl.value = "";
+  const langBaseEl = document.getElementById("new-song-lang-base");
+  if (langBaseEl) langBaseEl.value = "Custom";
+  toggleManglishActionBar(false);
+  clearManglishUndo();
+  setManglishNotice("");
+  const warnEl = document.getElementById("song-title-collision-warn");
+  if (warnEl) warnEl.style.display = "none";
 }
 
 function toggleAddSongPanel() {
   const panel = document.getElementById("add-song-panel");
   const wasOpen = panel.classList.contains("open");
   const wasEditing = Boolean((document.getElementById("edit-song-id")?.value || "").trim());
+  const wasConverting = panel.dataset.convertMode === "1";
 
-  // If currently open in Add mode, close it; if closed OR open in Edit mode, switch cleanly to fresh Add mode!
-  if (wasOpen && !wasEditing) {
+  // If currently open in plain Add mode, close it; if closed OR open in Edit/Convert mode, switch cleanly to fresh Add mode!
+  if (wasOpen && !wasEditing && !wasConverting) {
     closeAddSongPanel();
     return;
   }
 
+  delete panel.dataset.convertMode;
+
   panel.classList.add("open");
   panel.classList.remove("editing-mode");
   document.getElementById("edit-song-id").value = "";
+  const langBaseEl = document.getElementById("new-song-lang-base");
+  if (langBaseEl) langBaseEl.value = "Custom";
   document.getElementById("new-song-url").value = "";
   document.getElementById("new-song-title").value = "";
   document.getElementById("new-song-audio").value = "";
   document.getElementById("new-song-lyrics").value = "";
   selectSongColor("");
+  clearManglishUndo();
+  toggleManglishActionBar(false);
+  setManglishNotice("");
+  checkSongTitleCollision();
 
   const badgeEl = document.getElementById("song-editor-badge");
   const subEl = document.getElementById("song-editor-subtitle");
@@ -4113,12 +4384,21 @@ function openEditCurrentSong() {
   if (!cur) return;
 
   document.getElementById("edit-song-id").value = cur.id || "";
+  const langBaseEl = document.getElementById("new-song-lang-base");
+  if (langBaseEl) {
+    const existingBase = String(cur.lang || "Custom").split("|")[0].trim() || "Custom";
+    langBaseEl.value = existingBase;
+  }
   document.getElementById("new-song-url").value = cur.source_url || "";
   document.getElementById("new-song-title").value = cur.title || "";
   document.getElementById("new-song-audio").value = cur.karaoke_audio_url || "";
   document.getElementById("new-song-lyrics").value = window.CarolSongbook.cleanLyrics(cur.lyrics || "");
   const curColor = window.CarolSongbook && window.CarolSongbook.getSongColor ? window.CarolSongbook.getSongColor(cur) : "";
   selectSongColor(curColor);
+  clearManglishUndo();
+  toggleManglishActionBar(false);
+  setManglishNotice("");
+  checkSongTitleCollision();
 
   const badgeEl = document.getElementById("song-editor-badge");
   const subEl = document.getElementById("song-editor-subtitle");
@@ -4172,11 +4452,22 @@ async function fetchLyricsFromUrl() {
     const res = await window.CarolSongbook.fetchFromUrl(url);
     if (res.title) document.getElementById("new-song-title").value = res.title;
     if (res.karaoke_audio_url) document.getElementById("new-song-audio").value = res.karaoke_audio_url;
-    document.getElementById("new-song-lyrics").value = window.CarolSongbook.cleanLyrics(res.lyrics || "");
+    const cleanedImported = window.CarolSongbook.cleanLyrics(res.lyrics || "");
+    document.getElementById("new-song-lyrics").value = cleanedImported;
+    const langBaseEl = document.getElementById("new-song-lang-base");
+    if (langBaseEl) langBaseEl.value = "Custom";
+    clearManglishUndo();
+    toggleManglishActionBar(false);
+    setManglishNotice("");
     updateSongEditorMeta();
     updateSongAudioStatus();
+    checkSongTitleCollision();
+    const isBilingual =
+      window.MalayalamToManglish && window.MalayalamToManglish.analyzeScript(cleanedImported).isLikelyBilingual;
     statusEl.textContent = res.karaoke_audio_url
       ? "✓ Lyrics + Karaoke Audio Track detected! Review & tap Save."
+      : isBilingual
+      ? "✓ Bilingual Malayalam + Manglish lyrics imported! Review & tap Save."
       : "✓ Lyrics imported! Review & tap Save to Songbook.";
   } catch (e) {
     statusEl.textContent = "Could not fetch URL automatically — paste lyrics directly below.";
@@ -4196,8 +4487,25 @@ async function saveNewSong() {
   const source_url = document.getElementById("new-song-url").value.trim();
   const submitted_by = (document.getElementById("new-song-submitter")?.value || "").trim() || "Ward Member";
   const songColor = (document.getElementById("new-song-color")?.value || "").trim();
-  const encodedLang = encodeSongLangWithColor(songColor);
+  const langBase = (document.getElementById("new-song-lang-base")?.value || "Custom").trim();
+  const encodedLang = encodeSongLangWithColor(songColor, langBase);
   if (!title || !lyrics) return showToast("Enter both title and lyrics");
+
+  // Guard against accidental title overwrite when adding a new song (e.g., Manglish copy)
+  if (!editId) {
+    const duplicateSong = getCombinedSongs().find(
+      (s) => (s.title || "").trim().toLowerCase() === title.toLowerCase()
+    );
+    if (duplicateSong) {
+      const replaceOk = window.confirm(
+        `A song titled "${duplicateSong.title}" already exists.\n\nPress OK to replace it, or Cancel to rename your new song (e.g., add "(Manglish)") so both songs are kept.`
+      );
+      if (!replaceOk) {
+        document.getElementById("new-song-title")?.focus();
+        return;
+      }
+    }
+  }
 
   const saveBtn = document.getElementById("btn-save-song");
   const prevBtnText = saveBtn ? saveBtn.textContent : "";
@@ -4212,12 +4520,12 @@ async function saveNewSong() {
     const cachedUserCode = localStorage.getItem(keyUserCode(activeWardId));
 
     if (isAdmin && sbClient) {
-      const { data } = await sbClient.rpc("admin_save_song", {
+      const { data, error } = await sbClient.rpc("admin_save_song", {
         p_ward_id: activeWardId,
         p_admin_code: adminSession.code,
         p_song: { title, lang: encodedLang, lyrics, karaoke_audio_url, source_url }
       });
-      if (data && data.ok) {
+      if (!error && data && data.ok) {
         // Cleanly retire the old version so renaming never duplicates the song
         if (editId && editId.startsWith("builtin-")) {
           let hiddenIds = [];
@@ -4260,12 +4568,13 @@ async function saveNewSong() {
         await loadPendingSongs();
         const all = getCombinedSongs();
         const newIdx = all.findIndex((s) => s.title === title);
+        if (window.CarolSongbook.clearSearch) window.CarolSongbook.clearSearch(false);
         window.CarolSongbook.setActiveIdx(newIdx !== -1 ? newIdx : all.length - 1);
         renderCurrentSongbook();
         renderAdminWardSongs();
         showToast(editId ? `Updated "${title}" & synced to ward!` : `Published "${title}" to all ward members!`);
       } else {
-        return showToast(`Save failed: ${(data && data.error) || "Error"}`);
+        return showToast(`Save failed: ${(error && error.message) || (data && data.error) || "Error"}`);
       }
     } else {
       // Regular ward member: ALWAYS keep the added/edited song for this user's session immediately
@@ -4283,6 +4592,7 @@ async function saveNewSong() {
 
       const all = getCombinedSongs();
       const selIdx = all.findIndex((s) => s.title === title);
+      if (window.CarolSongbook.clearSearch) window.CarolSongbook.clearSearch(false);
       window.CarolSongbook.setActiveIdx(selIdx !== -1 ? selIdx : all.length - 1);
       renderCurrentSongbook();
 
@@ -4299,7 +4609,13 @@ async function saveNewSong() {
           }
           showToast(`✓ Kept for your session & sent "${title}" for Coordinator approval!`);
         } else {
-          showToast(`Kept "${title}" for your session (Coordinator approval needs migration 007 in Supabase)`);
+          const errMsg = (error && error.message) || (data && data.error) || "";
+          const isMissingRpc = /function|does not exist|404/i.test(errMsg);
+          showToast(
+            isMissingRpc
+              ? `Kept "${title}" for your session (Coordinator approval needs migration 007 in Supabase)`
+              : `Kept "${title}" for your session (could not sync online right now)`
+          );
         }
       } else {
         showToast(`Kept "${title}" for your session`);
@@ -4314,6 +4630,11 @@ async function saveNewSong() {
     selectSongColor("");
     if (document.getElementById("new-song-submitter")) document.getElementById("new-song-submitter").value = "";
     closeAddSongPanel();
+    const sheet = document.querySelector("#songbook-modal .modal-sheet");
+    if (sheet) sheet.scrollTop = 0;
+  } catch (err) {
+    console.error("saveNewSong error:", err);
+    showToast("Could not save song online — check your connection and try again.");
   } finally {
     savingSongInFlight = false;
     if (saveBtn) {

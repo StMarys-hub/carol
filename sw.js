@@ -1,12 +1,13 @@
-const CACHE_NAME = "stmarys-carol-multiward-v80";
+const CACHE_NAME = "stmarys-carol-multiward-v81";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=80",
-  "./supabase-config.js?v=80",
-  "./optimizer.js?v=80",
-  "./songbook.js?v=80",
-  "./app.js?v=80",
+  "./styles.css?v=81",
+  "./supabase-config.js?v=81",
+  "./optimizer.js?v=81",
+  "./songbook.js?v=81",
+  "./manglish.js?v=81",
+  "./app.js?v=81",
   "./manifest.webmanifest",
   "./icons/icon.svg",
   "./icons/icon-192.png",
@@ -48,6 +49,10 @@ self.addEventListener("fetch", (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() =>
+        event.request.mode === "navigate"
+          ? caches.match("./index.html")
+          : caches.match(event.request)
+      )
   );
 });

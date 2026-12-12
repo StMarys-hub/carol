@@ -25,7 +25,7 @@
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=80" />
+  <link rel="stylesheet" href="./styles.css?v=81" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -396,8 +396,9 @@
           </button>
         </div>
         <div class="song-font-btns">
+          <button type="button" id="btn-manglish-song" class="icon-btn btn-manglish-toolbar" onclick="convertCurrentSongToManglish()" title="Convert Malayalam song to Manglish &amp; add as a new song" aria-label="Convert Malayalam song to Manglish as a new song" style="display: none;">അ→Aa Manglish</button>
           <button id="btn-edit-song" class="icon-btn" onclick="openEditCurrentSong()" title="Edit Song / Audio URL" style="display: none;">✏️ Edit</button>
-          <button id="btn-delete-song" class="icon-btn" onclick="deleteCurrentSong()" title="Delete Song" style="display: none; color: var(--accent-crimson-soft); border-color: var(--accent-crimson);">🗑️</button>
+          <button id="btn-delete-song" class="icon-btn" onclick="deleteCurrentSong()" title="Delete Song" aria-label="Delete Song" style="display: none; color: var(--accent-crimson-soft); border-color: var(--accent-crimson);">🗑️</button>
           <button class="icon-btn" onclick="toggleAddSongPanel()">+ Add Song</button>
         </div>
       </div>
@@ -414,6 +415,7 @@
       <!-- Redesigned Add / Edit Song Panel (Task-First Essentials + Collapsible Extras) -->
       <div id="add-song-panel" class="add-song-panel">
         <input type="hidden" id="edit-song-id" />
+        <input type="hidden" id="new-song-lang-base" value="Custom" />
 
         <div class="song-editor-head">
           <div class="song-editor-title-wrap">
@@ -423,10 +425,13 @@
           <button type="button" class="song-editor-close" onclick="closeAddSongPanel()" title="Close editor" aria-label="Close editor">✕</button>
         </div>
 
+        <div id="song-manglish-notice" class="song-manglish-notice" style="display: none;" role="status" aria-live="polite"></div>
+
         <!-- Step 1: Title (Always First) -->
         <div class="form-group">
           <label for="new-song-title">Song Title *</label>
-          <input type="text" id="new-song-title" placeholder="e.g., Yahoodhiyayile Oru Gramathil" autocomplete="off" />
+          <input type="text" id="new-song-title" placeholder="e.g., Yahoodhiyayile Oru Gramathil" autocomplete="off" aria-describedby="song-title-collision-warn" oninput="checkSongTitleCollision()" />
+          <div id="song-title-collision-warn" class="song-title-warn" style="display: none;" role="alert"></div>
         </div>
 
         <!-- Step 2: Color Group Swatches (1-Tap) -->
@@ -443,13 +448,25 @@
           </div>
         </div>
 
-        <!-- Step 3: Lyrics with Live Meta & 1-Tap Clean -->
+        <!-- Step 3: Lyrics with Live Meta, 1-Tap Clean & Malayalam->Manglish -->
         <div class="form-group">
           <div class="song-lyrics-label-row">
             <label for="new-song-lyrics" style="margin-bottom: 0;">Lyrics *</label>
             <div class="song-lyrics-tools">
               <span id="song-lyrics-meta" class="song-lyrics-meta">0 lines</span>
+              <button type="button" id="btn-editor-manglish-undo" class="mini-btn" onclick="undoManglishConversion()" title="Restore previous Malayalam lyrics" style="display: none;">↩ Undo</button>
+              <button type="button" id="btn-editor-manglish" class="mini-btn gold" onclick="toggleManglishActionBar()" title="Convert Malayalam lyrics to Manglish" aria-expanded="false" aria-controls="song-manglish-bar" style="display: none;">അ→Aa Manglish</button>
               <button type="button" class="mini-btn" onclick="cleanEditorLyricsNow()" title="Auto-fix Malayalam dotted circles, singer cues &amp; blank lines">✨ Clean</button>
+            </div>
+          </div>
+          <div id="song-manglish-bar" class="song-manglish-bar" role="region" aria-label="Malayalam to Manglish conversion options" style="display: none;">
+            <div class="song-manglish-bar-head">
+              <span class="song-manglish-bar-label">Convert to Manglish (Undo available):</span>
+              <button type="button" class="mini-btn song-manglish-bar-close" onclick="toggleManglishActionBar(false)" aria-label="Close conversion options">✕</button>
+            </div>
+            <div class="song-manglish-bar-actions">
+              <button type="button" class="mini-btn mint" onclick="convertEditorLyricsToManglish('replace')">Replace Lyrics</button>
+              <button type="button" class="mini-btn gold" onclick="convertEditorLyricsToManglish('append')">+ Add Below</button>
             </div>
           </div>
           <textarea id="new-song-lyrics" class="song-editor-textarea" placeholder="Paste or type Malayalam / English lyrics here..." oninput="updateSongEditorMeta()"></textarea>
@@ -1164,9 +1181,10 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./supabase-config.js?v=80" charset="UTF-8"></script>
-  <script src="./optimizer.js?v=80" charset="UTF-8"></script>
-  <script src="./songbook.js?v=80" charset="UTF-8"></script>
-  <script src="./app.js?v=80" charset="UTF-8"></script>
+  <script src="./supabase-config.js?v=81" charset="UTF-8"></script>
+  <script src="./optimizer.js?v=81" charset="UTF-8"></script>
+  <script src="./songbook.js?v=81" charset="UTF-8"></script>
+  <script src="./manglish.js?v=81" charset="UTF-8"></script>
+  <script src="./app.js?v=81" charset="UTF-8"></script>
 </body>
 </html>
