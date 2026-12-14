@@ -1,13 +1,13 @@
-const CACHE_NAME = "stmarys-carol-multiward-v81";
+const CACHE_NAME = "stmarys-carol-multiward-v82";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=81",
-  "./supabase-config.js?v=81",
-  "./optimizer.js?v=81",
-  "./songbook.js?v=81",
-  "./manglish.js?v=81",
-  "./app.js?v=81",
+  "./styles.css?v=82",
+  "./supabase-config.js?v=82",
+  "./optimizer.js?v=82",
+  "./songbook.js?v=82",
+  "./manglish.js?v=82",
+  "./app.js?v=82",
   "./manifest.webmanifest",
   "./icons/icon.svg",
   "./icons/icon-192.png",
@@ -39,9 +39,12 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first with offline cache fallback so app shell files never skew
+  const isNav = event.request.mode === "navigate";
+  const fetchReq = isNav ? new Request(event.request, { cache: "no-cache" }) : event.request;
+
+  // Network-first with offline cache fallback; bypasses 10-min CDN max-age on HTML navigations
   event.respondWith(
-    fetch(event.request)
+    fetch(fetchReq)
       .then((response) => {
         if (response && response.status === 200) {
           const copy = response.clone();
@@ -50,7 +53,7 @@ self.addEventListener("fetch", (event) => {
         return response;
       })
       .catch(() =>
-        event.request.mode === "navigate"
+        isNav
           ? caches.match("./index.html")
           : caches.match(event.request)
       )

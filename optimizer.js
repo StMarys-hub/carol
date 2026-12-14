@@ -354,6 +354,19 @@ window.CarolOptimizer = (function () {
       .trim();
   }
 
+  async function fetchWithTimeout(url, opts = {}, timeoutMs = 5000) {
+    if (typeof AbortController === "undefined") {
+      return fetch(url, opts);
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...opts, signal: ctrl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /**
    * High-accuracy browser-safe Geocoder:
    * 1. ArcGIS World Geocoder (CORS-enabled, rooftop accuracy on new subdivisions)
@@ -367,7 +380,7 @@ window.CarolOptimizer = (function () {
     // 1. ArcGIS World Geocoder (fast, free single-line lookup, CORS supported)
     try {
       const arcUrl = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&maxLocations=1&SingleLine=${encodeURIComponent(q)}`;
-      const resp = await fetch(arcUrl);
+      const resp = await fetchWithTimeout(arcUrl, {}, 5000);
       if (resp.ok) {
         const data = await resp.json();
         const best = data && Array.isArray(data.candidates) ? data.candidates[0] : null;
@@ -383,7 +396,7 @@ window.CarolOptimizer = (function () {
     // 2. Nominatim fallback
     try {
       const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`;
-      const resp = await fetch(url, { headers: { Accept: "application/json" } });
+      const resp = await fetchWithTimeout(url, { headers: { Accept: "application/json" } }, 5000);
       if (resp.ok) {
         const data = await resp.json();
         if (Array.isArray(data) && data.length > 0) {
@@ -404,7 +417,7 @@ window.CarolOptimizer = (function () {
     }
     try {
       const url = `https://router.project-osrm.org/route/v1/driving/${fromCoords.lng},${fromCoords.lat};${toCoords.lng},${toCoords.lat}?overview=false`;
-      const resp = await fetch(url);
+      const resp = await fetchWithTimeout(url, {}, 5000);
       if (resp.ok) {
         const data = await resp.json();
         if (data.routes && data.routes[0]) {
@@ -439,7 +452,7 @@ window.CarolOptimizer = (function () {
       try {
         const coordsStr = stops.map((s) => `${s.lng},${s.lat}`).join(";");
         const url = `https://router.project-osrm.org/route/v1/driving/${coordsStr}?overview=false`;
-        const resp = await fetch(url);
+        const resp = await fetchWithTimeout(url, {}, 5000);
         if (resp.ok) {
           const data = await resp.json();
           const legs = data.routes && data.routes[0] && data.routes[0].legs;

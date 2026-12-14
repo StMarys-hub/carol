@@ -9,8 +9,23 @@
  */
 
 window.CarolSongbook = (function () {
+  const FONT_SCALE_KEY = "carol_sb_font_scale";
+  const DEFAULT_FONT_SCALE = 1.10;
+  const MIN_FONT_SCALE = 0.85;
+  const MAX_FONT_SCALE = 1.75;
+
+  function loadSavedFontScale() {
+    try {
+      const saved = parseFloat(localStorage.getItem(FONT_SCALE_KEY));
+      if (Number.isFinite(saved) && saved >= MIN_FONT_SCALE && saved <= MAX_FONT_SCALE) {
+        return Math.round(saved * 100) / 100;
+      }
+    } catch (e) {}
+    return DEFAULT_FONT_SCALE;
+  }
+
   let activeIdx = 0;
-  let fontScale = 1.08;
+  let fontScale = loadSavedFontScale();
   let searchQuery = "";
   let searchColorFilter = "";
   let searchOpen = false;
@@ -47,6 +62,258 @@ window.CarolSongbook = (function () {
   let ytPollId = null;
   const SPEED_STEPS = [1, 1.25, 1.5];
   let playbackSpeed = 1;
+
+  // Immersive Full-Screen Mobile Reading State (Overlay-Chrome + Constant-Height Scroller)
+  let isImmersive = false;
+  let lastScrollTop = 0;
+  let scrollAnchorTop = 0;
+  let scrollDir = 0; // 1 = reading down (swiping up), -1 = scrolling back up (swiping down)
+  let lastToggleAtMs = 0;
+  let touchStartY = 0;
+  let touchStartX = 0;
+  let touchStartTime = 0;
+  let touchMoved = false;
+  let isTouching = false;
+  let scrollBound = false;
+  let chromeObserver = null;
+
+  const COOLDOWN_MS = 380;
+  const ENTER_MIN_TOP = 48;
+  const ENTER_DELTA_DOWN = 24;
+  const EXIT_DELTA_UP = 36;
+  const BOTTOM_BOUNCE_GUARD = 60;
+  const MIN_OVERFLOW_PX = 64;
+
+  function isMobileImmersiveViewport() {
+    if (window.innerWidth <= 900) return true;
+    try {
+      return window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function updateImmersivePillLabel() {
+    const titleEl = document.getElementById("sb-pill-title");
+    if (titleEl) {
+      titleEl.textContent = `#${activeIdx + 1} ${currentSongTitle || "Song"}`;
+    }
+  }
+
+  function syncChromeLayout() {
+    const modal = document.getElementById("songbook-modal");
+    const sheet = modal ? modal.querySelector(".sb-sheet") : null;
+    const chrome = document.getElementById("songbook-chrome");
+    const addPanel = document.getElementById("add-song-panel");
+    const pendingPanel = document.getElementById("songbook-pending-panel");
+    if (!modal || !sheet || !chrome) return;
+
+    const addOpen = !!(addPanel && addPanel.classList.contains("open"));
+    const pendingOpen = !!(pendingPanel && pendingPanel.style.display !== "none");
+    const needsChromeScroll = addOpen || pendingOpen;
+
+    modal.classList.toggle("sb-chrome-scroll", needsChromeScroll);
+    if (needsChromeScroll) {
+      exitImmersive(false);
+      return;
+    }
+
+    // Measure overlay chrome height so lyrics start cleanly right beneath chrome with 0px shift on hide
+    const h = Math.max(120, Math.ceil(chrome.offsetHeight || 0));
+    sheet.style.setProperty("--sb-chrome-h", `${h}px`);
+  }
+
+  function canAutoImmersive() {
+    const modal = document.getElementById("songbook-modal");
+    const box = document.getElementById("song-lyrics-box");
+    if (!modal || !box || !modal.classList.contains("open")) return false;
+    if (!isMobileImmersiveViewport()) return false;
+    if (modal.classList.contains("sb-chrome-scroll")) return false;
+    if (searchOpen) return false;
+    return box.scrollHeight - box.clientHeight >= MIN_OVERFLOW_PX;
+  }
+
+  function enterImmersive() {
+    if (isImmersive) return;
+    const modal = document.getElementById("songbook-modal");
+    const pill = document.getElementById("sb-immersive-pill");
+    if (!modal) return;
+    isImmersive = true;
+    lastToggleAtMs = Date.now();
+    updateImmersivePillLabel();
+    modal.classList.add("sb-immersive");
+    if (pill) pill.setAttribute("aria-hidden", "false");
+  }
+
+  function updateReadingProgress() {
+    const box = document.getElementById("song-lyrics-box");
+    const bar = document.getElementById("sb-read-progress");
+    const fill = document.getElementById("sb-read-progress-fill");
+    if (!box || !bar || !fill) return;
+    const maxScroll = Math.max(0, box.scrollHeight - box.clientHeight);
+    if (maxScroll <= 16) {
+      bar.style.opacity = "0";
+      fill.style.transform = "scaleX(0)";
+      return;
+    }
+    const ratio = Math.min(1, Math.max(0, box.scrollTop / maxScroll));
+    bar.style.opacity = "1";
+    fill.style.transform = `scaleX(${ratio.toFixed(4)})`;
+  }
+
+  function exitImmersive(resetScroll = false) {
+    const modal = document.getElementById("songbook-modal");
+    const pill = document.getElementById("sb-immersive-pill");
+    const box = document.getElementById("song-lyrics-box");
+    if (isImmersive) {
+      isImmersive = false;
+      lastToggleAtMs = Date.now();
+    }
+    if (modal) modal.classList.remove("sb-immersive");
+    if (pill) pill.setAttribute("aria-hidden", "true");
+    if (resetScroll && box) {
+      box.scrollTop = 0;
+      lastScrollTop = 0;
+      scrollAnchorTop = 0;
+      scrollDir = 0;
+    }
+    updateReadingProgress();
+  }
+
+  function bindImmersiveListenersOnce() {
+    if (scrollBound) return;
+    const box = document.getElementById("song-lyrics-box");
+    const chrome = document.getElementById("songbook-chrome");
+    if (!box) return;
+    scrollBound = true;
+
+    box.addEventListener(
+      "scroll",
+      () => {
+        updateReadingProgress();
+        const st = Math.max(0, box.scrollTop);
+        const diff = st - lastScrollTop;
+        const now = Date.now();
+
+        if (diff > 1) {
+          if (scrollDir !== 1) {
+            scrollDir = 1;
+            scrollAnchorTop = lastScrollTop;
+          }
+        } else if (diff < -1) {
+          if (scrollDir !== -1) {
+            scrollDir = -1;
+            scrollAnchorTop = lastScrollTop;
+          }
+        }
+        lastScrollTop = st;
+
+        if (now - lastToggleAtMs < COOLDOWN_MS) return;
+
+        if (!isImmersive) {
+          if (canAutoImmersive() && st >= ENTER_MIN_TOP && st - scrollAnchorTop >= ENTER_DELTA_DOWN) {
+            enterImmersive();
+            scrollAnchorTop = st;
+          }
+        } else {
+          // Guard against iOS Safari rubber-band rebound at the bottom of a long song
+          const nearBottomBounce =
+            st + box.clientHeight >= box.scrollHeight - BOTTOM_BOUNCE_GUARD && !isTouching;
+          if (!nearBottomBounce && (st <= 10 || scrollAnchorTop - st >= EXIT_DELTA_UP)) {
+            exitImmersive(false);
+            scrollAnchorTop = st;
+          }
+        }
+      },
+      { passive: true }
+    );
+
+    box.addEventListener(
+      "touchstart",
+      (ev) => {
+        if (!ev.touches || ev.touches.length !== 1) return;
+        touchStartX = ev.touches[0].clientX;
+        touchStartY = ev.touches[0].clientY;
+        touchStartTime = Date.now();
+        touchMoved = false;
+        isTouching = true;
+      },
+      { passive: true }
+    );
+
+    box.addEventListener(
+      "touchmove",
+      (ev) => {
+        if (!ev.touches || ev.touches.length !== 1) return;
+        const dx = ev.touches[0].clientX - touchStartX;
+        const dy = ev.touches[0].clientY - touchStartY;
+        if (Math.abs(dx) >= 8 || Math.abs(dy) >= 8) {
+          touchMoved = true;
+        }
+        // Pull-down gesture while already near top reveals controls cleanly
+        if (
+          isImmersive &&
+          box.scrollTop <= 4 &&
+          dy >= 36 &&
+          Math.abs(dy) > Math.abs(dx) &&
+          Date.now() - lastToggleAtMs >= COOLDOWN_MS
+        ) {
+          exitImmersive(false);
+        }
+      },
+      { passive: true }
+    );
+
+    box.addEventListener(
+      "touchend",
+      (ev) => {
+        isTouching = false;
+        if (!isImmersive || touchMoved) return;
+        if (ev.target && ev.target.closest && ev.target.closest("button, a")) return;
+        if (Date.now() - touchStartTime >= 300) return;
+        const sel = window.getSelection ? window.getSelection().toString() : "";
+        if (sel && sel.trim().length > 0) return;
+        exitImmersive(false);
+      },
+      { passive: true }
+    );
+
+    box.addEventListener(
+      "touchcancel",
+      () => {
+        isTouching = false;
+      },
+      { passive: true }
+    );
+
+    if (chrome && typeof ResizeObserver !== "undefined" && !chromeObserver) {
+      chromeObserver = new ResizeObserver(() => {
+        const modal = document.getElementById("songbook-modal");
+        if (modal && modal.classList.contains("open") && !modal.classList.contains("sb-chrome-scroll")) {
+          syncChromeLayout();
+        }
+      });
+      chromeObserver.observe(chrome);
+    }
+
+    window.addEventListener("resize", () => {
+      const modal = document.getElementById("songbook-modal");
+      if (!modal || !modal.classList.contains("open")) return;
+      if (!isMobileImmersiveViewport() && isImmersive) {
+        exitImmersive(false);
+      }
+      syncChromeLayout();
+    });
+  }
+
+  function onModalOpen() {
+    bindImmersiveListenersOnce();
+    exitImmersive(true);
+    updateImmersivePillLabel();
+    requestAnimationFrame(() => {
+      syncChromeLayout();
+    });
+  }
 
   function applyPlaybackSpeed() {
     if (audioEl) {
@@ -436,6 +703,7 @@ window.CarolSongbook = (function () {
       btn.setAttribute("aria-expanded", searchOpen ? "true" : "false");
     }
     if (searchOpen) {
+      exitImmersive(false);
       if (input) {
         input.value = searchQuery;
         setTimeout(() => input.focus(), 30);
@@ -447,6 +715,7 @@ window.CarolSongbook = (function () {
       if (input) input.value = "";
       render(lastSongsList, lastIsAdmin);
     }
+    requestAnimationFrame(syncChromeLayout);
   }
 
   function setSearch(val) {
@@ -497,6 +766,243 @@ window.CarolSongbook = (function () {
         pickFromSearch(firstMatchIdx);
       }
     }
+  }
+
+  // ---------- XSS-Safe Hymnal Lyrics Reader Renderer ----------
+
+  const CHORUS_RE = /^(chorus|refrain|pallavi|anupallavi|കോറസ്|പല്ലവി|അനുപല്ലവി)(?:\s*[:\-–—.]\s*(.*)|\s*)$/i;
+  const SECTION_RE = /^(verse\s*\d*|charanam\s*\d*|bridge|pre-?chorus|outro|ചരണം\s*\d*)(?:\s*[:\-–—.]\s*(.*)|\s*)$/i;
+  const CREDIT_RE = /\b(parody\s+lyric|tune|original|music|lyrics\s*by|composed\s*by)\s*:/i;
+  const REPEAT_TOKEN_RE = /(?:[\-–—.]\s*)?\(\s*(?:x\s*(\d{1,2})|(\d{1,2})\s*x?)\s*\)/gi;
+  const TRAILING_CUE_RE = /\s*\(([^()]{2,64}(?:\.\.|…+)[^()]*)\)\s*$/;
+
+  function detectScript(text) {
+    const str = String(text || "");
+    const mlMatches = str.match(/[\u0D00-\u0D7F]/g);
+    const latinMatches = str.match(/[A-Za-z]/g);
+    const mlCount = mlMatches ? mlMatches.length : 0;
+    const latinCount = latinMatches ? latinMatches.length : 0;
+    const total = mlCount + latinCount;
+    if (total === 0) return "latin";
+    return mlCount / total >= 0.25 ? "ml" : "latin";
+  }
+
+  function normalizeStanzaFingerprint(text) {
+    return String(text || "")
+      .toLowerCase()
+      .replace(/[\s\-–—.,;:!?'"()\[\]]+/g, "")
+      .trim();
+  }
+
+  function buildLineElement(rawLine) {
+    const p = document.createElement("p");
+    p.className = "sb-line";
+    let lineText = String(rawLine || "");
+    let cueText = "";
+
+    const cueMatch = lineText.match(TRAILING_CUE_RE);
+    if (cueMatch && cueMatch[1]) {
+      cueText = cueMatch[1].replace(/\.{2,}/g, "…").trim();
+      lineText = lineText.slice(0, cueMatch.index).trimEnd();
+    }
+
+    let lastIndex = 0;
+    REPEAT_TOKEN_RE.lastIndex = 0;
+    let m;
+    while ((m = REPEAT_TOKEN_RE.exec(lineText)) !== null) {
+      if (m.index > lastIndex) {
+        p.appendChild(document.createTextNode(lineText.slice(lastIndex, m.index)));
+      }
+      const count = m[1] || m[2] || "2";
+      const badge = document.createElement("span");
+      badge.className = "sb-repeat-badge";
+      badge.setAttribute("aria-label", `Repeat ${count} times`);
+      badge.textContent = `×${count}`;
+      p.appendChild(document.createTextNode(" "));
+      p.appendChild(badge);
+      lastIndex = m.index + m[0].length;
+    }
+    if (lastIndex < lineText.length) {
+      p.appendChild(document.createTextNode(lineText.slice(lastIndex)));
+    }
+    if (cueText) {
+      const cueEl = document.createElement("span");
+      cueEl.className = "sb-cue-tag";
+      cueEl.textContent = `↩ ${cueText}`;
+      p.appendChild(document.createTextNode(" "));
+      p.appendChild(cueEl);
+    }
+    return p;
+  }
+
+  function renderLyricsReader(boxEl, song, idx, list) {
+    if (!boxEl || !song) return;
+    const cleaned = cleanLyrics(song.lyrics || "");
+    const songScript = detectScript(`${song.title || ""}\n${cleaned}`);
+    const songColor = getSongColor(song);
+
+    const frag = document.createDocumentFragment();
+    const inner = document.createElement("div");
+    inner.className = "sb-reader-inner";
+
+    // 1. Dignified Hymn Header inside the reading canvas
+    const header = document.createElement("header");
+    header.className = "sb-hymn-header";
+
+    const metaRow = document.createElement("div");
+    metaRow.className = "sb-hymn-meta";
+
+    const numPill = document.createElement("span");
+    numPill.className = "sb-hymn-num";
+    if (songColor) {
+      const dot = document.createElement("span");
+      dot.className = `song-color-dot song-dot-${songColor}`;
+      dot.setAttribute("aria-hidden", "true");
+      numPill.appendChild(dot);
+    }
+    numPill.appendChild(document.createTextNode(`Song #${idx + 1} of ${list.length}`));
+    metaRow.appendChild(numPill);
+
+    const scriptBadge = document.createElement("span");
+    scriptBadge.className = "sb-script-badge";
+    scriptBadge.textContent = songScript === "ml" ? "മലയാളം" : "English / Manglish";
+    metaRow.appendChild(scriptBadge);
+    header.appendChild(metaRow);
+
+    const titleEl = document.createElement("h3");
+    titleEl.className = `sb-hymn-title ${detectScript(song.title) === "ml" ? "sb-script-ml" : "sb-script-latin"}`;
+    titleEl.textContent = song.title || "Untitled Carol";
+    header.appendChild(titleEl);
+    inner.appendChild(header);
+
+    // 2. Stanza Parsing with Implicit & Explicit Chorus Detection
+    const rawBlocks = cleaned ? cleaned.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean) : [];
+    const blockCounts = {};
+    rawBlocks.forEach((b) => {
+      const lines = b.split("\n").filter(Boolean);
+      if (lines.length >= 1 && lines.length <= 4) {
+        const fp = normalizeStanzaFingerprint(b);
+        if (fp.length >= 10) blockCounts[fp] = (blockCounts[fp] || 0) + 1;
+      }
+    });
+
+    rawBlocks.forEach((block, bIdx) => {
+      const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
+      if (!lines.length) return;
+      const stanzaScript = detectScript(block);
+      const sec = document.createElement("section");
+      sec.setAttribute("lang", stanzaScript === "ml" ? "ml" : "en");
+
+      // Credit / Tune preamble detection on opening 1–2 line stanza
+      if (bIdx === 0 && lines.length <= 2 && CREDIT_RE.test(block)) {
+        sec.className = "sb-stanza sb-stanza-meta";
+        lines.forEach((ln) => {
+          const p = document.createElement("p");
+          p.className = "sb-meta-line";
+          p.textContent = ln;
+          sec.appendChild(p);
+        });
+        inner.appendChild(sec);
+        return;
+      }
+
+      let isChorus = false;
+      let labelText = "";
+      let contentLines = lines;
+
+      const chMatch = lines[0].match(CHORUS_RE);
+      const secMatch = !chMatch ? lines[0].match(SECTION_RE) : null;
+
+      if (chMatch) {
+        isChorus = true;
+        labelText = chMatch[1];
+        const rest = (chMatch[2] || "").trim();
+        contentLines = rest ? [rest, ...lines.slice(1)] : lines.slice(1);
+      } else if (secMatch) {
+        labelText = secMatch[1];
+        const rest = (secMatch[2] || "").trim();
+        contentLines = rest ? [rest, ...lines.slice(1)] : lines.slice(1);
+      } else {
+        const fp = normalizeStanzaFingerprint(block);
+        if (lines.length <= 4 && fp.length >= 10 && blockCounts[fp] >= 2) {
+          isChorus = true;
+          labelText = stanzaScript === "ml" ? "പല്ലവി · Refrain" : "Refrain";
+        }
+      }
+
+      sec.className = `sb-stanza ${stanzaScript === "ml" ? "sb-script-ml" : "sb-script-latin"}${isChorus ? " sb-stanza-chorus" : ""}`;
+
+      if (labelText) {
+        const lbl = document.createElement("div");
+        lbl.className = "sb-stanza-label";
+        lbl.textContent = labelText;
+        sec.appendChild(lbl);
+      }
+
+      contentLines.forEach((ln) => {
+        sec.appendChild(buildLineElement(ln));
+      });
+      inner.appendChild(sec);
+    });
+
+    // 3. Bottom Prev / Next Song Navigation (1-tap transition without scrolling back up!)
+    if (list.length > 1) {
+      const prevIdx = (idx - 1 + list.length) % list.length;
+      const nextIdx = (idx + 1) % list.length;
+      const nav = document.createElement("nav");
+      nav.className = "sb-song-nav";
+      nav.setAttribute("aria-label", "Previous and Next Song");
+
+      const prevBtn = document.createElement("button");
+      prevBtn.type = "button";
+      prevBtn.className = "sb-nav-btn sb-nav-prev";
+      const prevKicker = document.createElement("span");
+      prevKicker.className = "sb-nav-kicker";
+      prevKicker.textContent = "← Previous";
+      const prevTitle = document.createElement("span");
+      prevTitle.className = "sb-nav-title";
+      prevTitle.textContent = `#${prevIdx + 1} ${list[prevIdx].title || "Song"}`;
+      prevBtn.appendChild(prevKicker);
+      prevBtn.appendChild(prevTitle);
+      prevBtn.addEventListener("click", () => {
+        select(prevIdx);
+        scrollActiveTabIntoView();
+      });
+
+      const nextBtn = document.createElement("button");
+      nextBtn.type = "button";
+      nextBtn.className = "sb-nav-btn sb-nav-next";
+      const nextKicker = document.createElement("span");
+      nextKicker.className = "sb-nav-kicker";
+      nextKicker.textContent = "Next Song →";
+      const nextTitle = document.createElement("span");
+      nextTitle.className = "sb-nav-title";
+      nextTitle.textContent = `#${nextIdx + 1} ${list[nextIdx].title || "Song"}`;
+      nextBtn.appendChild(nextKicker);
+      nextBtn.appendChild(nextTitle);
+      nextBtn.addEventListener("click", () => {
+        select(nextIdx);
+        scrollActiveTabIntoView();
+      });
+
+      nav.appendChild(prevBtn);
+      nav.appendChild(nextBtn);
+      inner.appendChild(nav);
+    }
+
+    frag.appendChild(inner);
+    boxEl.style.fontSize = `${fontScale}rem`;
+    boxEl.textContent = "";
+    boxEl.appendChild(frag);
+  }
+
+  function scrollActiveTabIntoView() {
+    setTimeout(() => {
+      const activeTab = document.querySelector("#song-tabs .song-tab.active");
+      if (activeTab && activeTab.scrollIntoView) {
+        activeTab.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      }
+    }, 30);
   }
 
   function render(songs, isAdmin) {
@@ -569,9 +1075,9 @@ window.CarolSongbook = (function () {
 
     const current = list[activeIdx];
     currentSongTitle = current.title || "Christmas Carol Karaoke";
+    updateImmersivePillLabel();
     if (boxEl) {
-      boxEl.style.fontSize = `${fontScale}rem`;
-      boxEl.textContent = cleanLyrics(current.lyrics || "");
+      renderLyricsReader(boxEl, current, activeIdx, list);
     }
 
     if (manglishBtn) {
@@ -620,6 +1126,10 @@ window.CarolSongbook = (function () {
         karaokeBar.style.display = "none";
       }
     }
+    requestAnimationFrame(() => {
+      syncChromeLayout();
+      updateReadingProgress();
+    });
   }
 
   function select(idx) {
@@ -627,13 +1137,32 @@ window.CarolSongbook = (function () {
     playbackSpeed = 1;
     applyPlaybackSpeed();
     activeIdx = idx;
+    exitImmersive(true);
     if (window.renderCurrentSongbook) window.renderCurrentSongbook();
   }
 
-  function adjustFont(delta) {
-    fontScale = Math.min(1.65, Math.max(0.85, fontScale + delta));
+  function applyFontScale(nextScale, announce = true) {
+    const clamped = Math.round(Math.min(MAX_FONT_SCALE, Math.max(MIN_FONT_SCALE, nextScale)) * 100) / 100;
+    const hitLimit = clamped === fontScale && nextScale !== fontScale;
+    fontScale = clamped;
+    try {
+      localStorage.setItem(FONT_SCALE_KEY, String(fontScale));
+    } catch (e) {}
     const boxEl = document.getElementById("song-lyrics-box");
     if (boxEl) boxEl.style.fontSize = `${fontScale}rem`;
+    requestAnimationFrame(updateReadingProgress);
+    if (announce && window.showToast) {
+      const pct = Math.round((fontScale / DEFAULT_FONT_SCALE) * 100);
+      window.showToast(hitLimit ? `Lyrics size limit (${pct}%)` : `Lyrics size: ${pct}%`);
+    }
+  }
+
+  function adjustFont(delta) {
+    applyFontScale(fontScale + delta, true);
+  }
+
+  function resetFont() {
+    applyFontScale(DEFAULT_FONT_SCALE, true);
   }
 
   function cleanExtractedMarkdown(rawMarkdown) {
@@ -732,6 +1261,7 @@ window.CarolSongbook = (function () {
     render,
     select,
     adjustFont,
+    resetFont,
     toggleSearch,
     setSearch,
     setColorFilter,
@@ -746,6 +1276,10 @@ window.CarolSongbook = (function () {
     cycleSpeed,
     fetchFromUrl,
     cleanLyrics,
+    enterImmersive,
+    exitImmersive,
+    syncChromeLayout,
+    onModalOpen,
     getActiveIdx: () => activeIdx,
     setActiveIdx: (i) => {
       stopAudio();
