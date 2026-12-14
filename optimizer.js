@@ -153,11 +153,60 @@ window.CarolOptimizer = (function () {
     return recomputeLegEstimates(ordered);
   }
 
+  const ROAD_CIRCUITY_FACTOR = 1.38;
+
+  function suburbanFloorMph(roadMi) {
+    if (roadMi <= 0.8) return 22;
+    if (roadMi <= 2.5) return 22 + ((roadMi - 0.8) / 1.7) * 12; // linear 22 -> 34 mph
+    if (roadMi <= 6.0) return 34 + ((roadMi - 2.5) / 3.5) * 2;  // linear 34 -> 36 mph
+    return 36;
+  }
+
+  function isWalkLeg(h) {
+    return Boolean(h && /\bwalk\b/i.test(String(h.distance_label || "")));
+  }
+
+  function parseMilesFromLabel(label) {
+    const m = String(label || "").match(/(\d+(?:\.\d+)?)\s*mi\b/i);
+    return m ? parseFloat(m[1]) : null;
+  }
+
+  function computeRoadLeg(straightMi, roadMi, osrmFreeFlowMins, profile, approx = false) {
+    if (roadMi <= 0.25 || (straightMi <= 0.22 && roadMi <= 0.38)) {
+      const walkMi = roadMi <= 0.25 ? roadMi : straightMi;
+      const walkMins = Math.max(2, Math.round(walkMi * 20));
+      return {
+        drive_mins: walkMins,
+        distance_label: `${walkMins} min walk (${walkMi.toFixed(2)} mi)`
+      };
+    }
+    const floorMins = (roadMi / suburbanFloorMph(roadMi)) * 60;
+    const baseFreeMins =
+      Number.isFinite(osrmFreeFlowMins) && osrmFreeFlowMins > 0
+        ? Math.min(osrmFreeFlowMins, floorMins)
+        : floorMins;
+    const driveMins = Math.max(2, Math.round(baseFreeMins * (profile ? profile.mult : 1.08)));
+    return {
+      drive_mins: driveMins,
+      distance_label: `${approx ? "~" : ""}${roadMi.toFixed(1)} mi drive`
+    };
+  }
+
+  function calibrateStoredLegMins(h, prev, capMult = 1.08) {
+    const stored = Math.max(2, Math.round(Number(h && h.drive_mins) || 2));
+    if (isWalkLeg(h)) return stored; // check walk FIRST before parsing miles
+    let roadMi = parseMilesFromLabel(h && h.distance_label);
+    if (roadMi === null && prev && hasValidCoords(prev) && hasValidCoords(h)) {
+      roadMi = haversineMiles(prev.lat, prev.lng, h.lat, h.lng) * ROAD_CIRCUITY_FACTOR;
+    }
+    if (roadMi === null || roadMi <= 0) return stored;
+    const capMins = Math.max(2, Math.round((roadMi / suburbanFloorMph(roadMi)) * 60 * capMult));
+    return Math.max(2, Math.min(stored, capMins));
+  }
+
   /**
-   * Calibrated Charlotte suburban traffic multiplier over OSRM road duration
-   * (OSRM already models ~24 mph suburban average; avoid double-penalizing):
-   * - "afternoon" (default carol schedule): 1.12x + 1 min pull-out/parking buffer
-   * - "now" (Shift to Now): dynamic based on current local time-of-day traffic
+   * Calibrated Charlotte suburban traffic multiplier over pure road duration.
+   * ZERO hidden car buffer (`bufferMins: 0`) — Group Buffer is configured separately.
    */
   function getTrafficProfile(mode = "afternoon", nowDate = new Date()) {
     if (mode === "now") {
@@ -165,18 +214,18 @@ window.CarolOptimizer = (function () {
       const day = nowDate.getDay(); // 0=Sun, 6=Sat
       const isWeekend = day === 0 || day === 6;
 
-      if ((h >= 15.5 && h < 18.75) || (!isWeekend && h >= 7 && h < 9.5)) {
-        return { mult: 1.22, bufferMins: 1, label: "Peak Traffic" };
+      if (!isWeekend && ((h >= 7 && h < 9.5) || (h >= 15.5 && h < 18.75))) {
+        return { mult: 1.18, bufferMins: 0, label: "Peak Traffic" };
       }
-      if (h >= 11.5 && h < 15.5) {
-        return { mult: 1.12, bufferMins: 1, label: "Afternoon Traffic" };
+      if ((isWeekend && h >= 12 && h < 18) || (!isWeekend && h >= 11.5 && h < 15.5)) {
+        return { mult: 1.08, bufferMins: 0, label: "Afternoon Traffic" };
       }
       if (h >= 18.75 && h < 21.5) {
-        return { mult: 1.06, bufferMins: 1, label: "Evening Traffic" };
+        return { mult: 1.04, bufferMins: 0, label: "Evening Traffic" };
       }
       return { mult: 1.0, bufferMins: 0, label: "Light Traffic" };
     }
-    return { mult: 1.12, bufferMins: 1, label: "Afternoon Traffic" };
+    return { mult: 1.08, bufferMins: 0, label: "Afternoon Traffic" };
   }
 
   function recomputeLegEstimates(ordered, mode = "afternoon") {
@@ -186,25 +235,14 @@ window.CarolOptimizer = (function () {
         return { ...h, stop_order: 0, drive_mins: 0, distance_label: h.distance_label || "Start" };
       }
       const prev = ordered[idx - 1];
-      const mi = distBetween(prev, h);
-      if (mi <= 0.22) {
-        const walkMins = Math.max(2, Math.round(mi * 20));
-        return {
-          ...h,
-          stop_order: idx,
-          drive_mins: walkMins,
-          distance_label: `${walkMins} min walk (${mi.toFixed(2)} mi)`
-        };
-      }
-      // Calibrated to match South Charlotte road-network factor (~1.48x straight line, ~2.55 min/mi)
-      const roadMi = mi * 1.48;
-      const baseMins = roadMi * 2.55;
-      const driveMins = Math.max(2, Math.round(baseMins * profile.mult + profile.bufferMins));
+      const straightMi = distBetween(prev, h);
+      const roadMi = straightMi * ROAD_CIRCUITY_FACTOR;
+      const leg = computeRoadLeg(straightMi, roadMi, null, profile, false);
       return {
         ...h,
         stop_order: idx,
-        drive_mins: driveMins,
-        distance_label: `${roadMi.toFixed(1)} mi drive`
+        drive_mins: leg.drive_mins,
+        distance_label: leg.distance_label
       };
     });
   }
@@ -411,9 +449,8 @@ window.CarolOptimizer = (function () {
   async function fetchOsrmLeg(fromCoords, toCoords, mode = "afternoon") {
     const profile = getTrafficProfile(mode);
     const straightMi = haversineMiles(fromCoords.lat, fromCoords.lng, toCoords.lat, toCoords.lng);
-    if (straightMi <= 0.22) {
-      const walkMins = Math.max(2, Math.round(straightMi * 20));
-      return { drive_mins: walkMins, distance_label: `${walkMins} min walk (${straightMi.toFixed(2)} mi)` };
+    if (straightMi <= 0.15) {
+      return computeRoadLeg(straightMi, straightMi, null, profile, false);
     }
     try {
       const url = `https://router.project-osrm.org/route/v1/driving/${fromCoords.lng},${fromCoords.lat};${toCoords.lng},${toCoords.lat}?overview=false`;
@@ -421,25 +458,19 @@ window.CarolOptimizer = (function () {
       if (resp.ok) {
         const data = await resp.json();
         if (data.routes && data.routes[0]) {
-          const mi = data.routes[0].distance / 1609.344;
+          const roadMi = data.routes[0].distance / 1609.344;
           const freeFlowMins = data.routes[0].duration / 60;
-          if (mi <= 0.25) {
-            const walkMins = Math.max(2, Math.round(mi * 20));
-            return { drive_mins: walkMins, distance_label: `${walkMins} min walk (${mi.toFixed(2)} mi)` };
-          }
-          const trafficMins = Math.max(3, Math.round(freeFlowMins * profile.mult + profile.bufferMins));
-          return { drive_mins: trafficMins, distance_label: `${mi.toFixed(1)} mi drive` };
+          return computeRoadLeg(straightMi, roadMi, freeFlowMins, profile, false);
         }
       }
     } catch (e) {}
-    const roadMi = straightMi * 1.28;
-    const estMins = Math.max(3, Math.round(roadMi * 2.3 * profile.mult + profile.bufferMins));
-    return { drive_mins: estMins, distance_label: `~${roadMi.toFixed(1)} mi drive` };
+    const roadMi = straightMi * ROAD_CIRCUITY_FACTOR;
+    return computeRoadLeg(straightMi, roadMi, null, profile, true);
   }
 
   /**
    * Batch-update driving legs for a sequence of stops using real OSRM road routing
-   * adjusted for afternoon ("afternoon") or current time-of-day ("now") traffic.
+   * calibrated against suburban speed floor & current time-of-day traffic (zero hidden buffer).
    */
   async function refreshRouteLegsWithTraffic(stops, mode = "now") {
     const profile = getTrafficProfile(mode);
@@ -459,16 +490,12 @@ window.CarolOptimizer = (function () {
           if (Array.isArray(legs) && legs.length === stops.length - 1) {
             for (let i = 1; i < stops.length; i++) {
               const leg = legs[i - 1];
-              const mi = leg.distance / 1609.344;
+              const straightMi = distBetween(stops[i - 1], stops[i]);
+              const roadMi = leg.distance / 1609.344;
               const freeFlowMins = leg.duration / 60;
-              if (mi <= 0.25) {
-                const walkMins = Math.max(2, Math.round(mi * 20));
-                stops[i].drive_mins = walkMins;
-                stops[i].distance_label = `${walkMins} min walk (${mi.toFixed(2)} mi)`;
-              } else {
-                stops[i].drive_mins = Math.max(3, Math.round(freeFlowMins * profile.mult + profile.bufferMins));
-                stops[i].distance_label = `${mi.toFixed(1)} mi drive`;
-              }
+              const computedLeg = computeRoadLeg(straightMi, roadMi, freeFlowMins, profile, false);
+              stops[i].drive_mins = computedLeg.drive_mins;
+              stops[i].distance_label = computedLeg.distance_label;
             }
             return { stops, profile };
           }
@@ -476,7 +503,7 @@ window.CarolOptimizer = (function () {
       } catch (e) {}
     }
 
-    // Fallback: estimate with traffic profile
+    // Fallback: unified circuity + speed floor estimate
     const est = recomputeLegEstimates(stops, mode);
     for (let i = 1; i < stops.length; i++) {
       stops[i].drive_mins = est[i].drive_mins;
@@ -510,7 +537,12 @@ window.CarolOptimizer = (function () {
   }
 
   return {
+    ROAD_CIRCUITY_FACTOR,
     haversineMiles,
+    suburbanFloorMph,
+    isWalkLeg,
+    parseMilesFromLabel,
+    calibrateStoredLegMins,
     getTrafficProfile,
     optimizeDayHouses,
     recomputeLegEstimates,
