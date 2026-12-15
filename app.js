@@ -1208,7 +1208,7 @@ function showDashboard() {
   render();
   if (pendingFullscreenMapOnLoad && lastMapRenderArgs && (lastMapRenderArgs.computed || []).length >= 2) {
     pendingFullscreenMapOnLoad = false;
-    openRouteMapFullscreen();
+    openRouteMapFullscreen(true);
   }
 }
 
@@ -2004,7 +2004,12 @@ let mapShowLabels = false;
 let mapShowMiles = true;
 let lastMapRenderArgs = null;
 
-function openRouteMapFullscreen() {
+function openRouteMapFullscreen(showNames = false) {
+  if (showNames) {
+    mapShowLabels = true;
+    const lblBtn = document.getElementById("btn-map-labels");
+    if (lblBtn) lblBtn.classList.add("active");
+  }
   if (!snapshotOpen) {
     snapshotOpen = true;
     const bar = document.getElementById("snapshot-bar");
@@ -2014,6 +2019,8 @@ function openRouteMapFullscreen() {
   }
   if (!mapFullscreen) {
     toggleMapFullscreen();
+  } else if (showNames) {
+    rerenderRouteMapOnly();
   }
 }
 
