@@ -1206,6 +1206,10 @@ function showDashboard() {
   document.getElementById("unlocked-header-stats").style.display = "block";
   acquireWakeLockIfEnabled();
   render();
+  if (pendingFullscreenMapOnLoad && lastMapRenderArgs && (lastMapRenderArgs.computed || []).length >= 2) {
+    pendingFullscreenMapOnLoad = false;
+    openRouteMapFullscreen();
+  }
 }
 
 function setOfflineBanner(isOffline) {
@@ -1994,9 +1998,24 @@ let mapPanX = 0;
 let mapPanY = 0;
 let mapDrag = null;
 let mapFullscreen = false;
+let pendingFullscreenMapOnLoad =
+  (new URLSearchParams(window.location.search).get("view") || "").trim().toLowerCase() === "map";
 let mapShowLabels = false;
 let mapShowMiles = true;
 let lastMapRenderArgs = null;
+
+function openRouteMapFullscreen() {
+  if (!snapshotOpen) {
+    snapshotOpen = true;
+    const bar = document.getElementById("snapshot-bar");
+    const chev = document.getElementById("snapshot-chevron");
+    if (bar) bar.classList.add("expanded");
+    if (chev) chev.textContent = "Hide Map ▴";
+  }
+  if (!mapFullscreen) {
+    toggleMapFullscreen();
+  }
+}
 
 function toggleMapFullscreen() {
   mapFullscreen = !mapFullscreen;
@@ -4049,11 +4068,15 @@ function openPostDepartHeadsUpPrompt(nextStop) {
   postDepartHeadsUpHouseId = nextStop.id;
   const titleEl = document.getElementById("post-depart-headsup-title");
   const bodyEl = document.getElementById("post-depart-headsup-body");
+  const mapCb = document.getElementById("post-depart-include-map");
   if (titleEl) {
     titleEl.textContent = `🛷 Moving to #${nextStop.index + 1} ${nextStop.family_name}`;
   }
   if (bodyEl) {
     bodyEl.textContent = `Would you like to send a WhatsApp Heads-Up message to ${nextStop.family_name} (ETA ${nextStop.arrivalFormatted})?`;
+  }
+  if (mapCb) {
+    mapCb.checked = prefs.includeHeadsUpMapLink !== false;
   }
   modal.classList.add("open");
 }
@@ -4061,9 +4084,13 @@ function openPostDepartHeadsUpPrompt(nextStop) {
 function confirmPostDepartHeadsUp() {
   const targetId = postDepartHeadsUpHouseId;
   postDepartHeadsUpHouseId = null;
+  const mapCb = document.getElementById("post-depart-include-map");
+  const includeMap = mapCb ? mapCb.checked : prefs.includeHeadsUpMapLink !== false;
+  prefs.includeHeadsUpMapLink = includeMap;
+  savePrefs();
   closeModal("post-depart-headsup-modal");
   if (targetId) {
-    sendHostHeadsUp(targetId);
+    sendHostHeadsUp(targetId, null, includeMap);
   }
 }
 
@@ -4704,17 +4731,24 @@ function shareWhatsAppStatus() {
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
 }
 
-function sendHostHeadsUp(houseIdOrFamily, legacyEtaStr) {
+function sendHostHeadsUp(houseIdOrFamily, legacyEtaStr, includeMapLinkOverride) {
   const activeDay = getDays().find((d) => d.id === activeDayId);
   const houses = activeDay ? getDayHouses(activeDay.id) : [];
   const sched = activeDay ? calculateSchedule(activeDay, houses, { live: true }) : null;
   const target = sched ? sched.computed.find((s) => s.id === houseIdOrFamily) : null;
+  const includeMap =
+    typeof includeMapLinkOverride === "boolean"
+      ? includeMapLinkOverride
+      : prefs.includeHeadsUpMapLink !== false;
+  const savedPin = (localStorage.getItem(keyUserCode(activeWardId)) || "").trim();
+  const mapLink = `${CFG.publicBaseUrl}?ward=${activeWardId}&view=map`;
+  const mapLine = includeMap ? `\n🗺️ Track Santa Live: ${mapLink}${savedPin ? ` (PIN: ${savedPin})` : ""}` : "";
 
   if (!target) {
     // Legacy fallback if ever called with (familyName, etaStr)
     const fam = houseIdOrFamily || "Family";
     const eta = legacyEtaStr || "shortly";
-    const fallbackMsg = `🎄🎅 Hi ${fam}! Christmas Carol is on the way with Santa — our current ETA to your home is ${eta}. See you soon! 🎶✨`;
+    const fallbackMsg = `🎄🎅 Hi ${fam}! Christmas Carol is on the way with Santa — our current ETA to your home is ${eta}. See you soon! 🎶✨${mapLine}`;
     copyText(fallbackMsg, `Heads-up copied for ${fam}!`);
     window.open(`https://wa.me/?text=${encodeURIComponent(fallbackMsg)}`, "_blank", "noopener");
     return;
@@ -4743,6 +4777,7 @@ function sendHostHeadsUp(houseIdOrFamily, legacyEtaStr) {
     const etaWindow = formatEtaWindow(target.arrivalMins, sched.isLiveAnchored ? nowMins : null);
     msg = `🎄🎅 Hi ${target.family_name}! Christmas Carol with Santa is ${stopsAway} ${stopsAway === 1 ? "stop" : "stops"} away — our current ETA to your home is ${etaWindow}. See you soon! 🎶✨`;
   }
+  msg += mapLine;
 
   copyText(msg, `Heads-up copied for ${target.family_name}!`);
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
