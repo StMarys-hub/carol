@@ -29,6 +29,7 @@ window.CarolSongbook = (function () {
   let searchQuery = "";
   let searchColorFilter = "";
   let searchOpen = false;
+  let manglishViewMode = false;
   let lastSongsList = [];
   let lastIsAdmin = false;
 
@@ -93,13 +94,6 @@ window.CarolSongbook = (function () {
     }
   }
 
-  function updateImmersivePillLabel() {
-    const titleEl = document.getElementById("sb-pill-title");
-    if (titleEl) {
-      titleEl.textContent = `#${activeIdx + 1} ${currentSongTitle || "Song"}`;
-    }
-  }
-
   function syncChromeLayout() {
     const modal = document.getElementById("songbook-modal");
     const sheet = modal ? modal.querySelector(".sb-sheet") : null;
@@ -136,13 +130,10 @@ window.CarolSongbook = (function () {
   function enterImmersive() {
     if (isImmersive) return;
     const modal = document.getElementById("songbook-modal");
-    const pill = document.getElementById("sb-immersive-pill");
     if (!modal) return;
     isImmersive = true;
     lastToggleAtMs = Date.now();
-    updateImmersivePillLabel();
     modal.classList.add("sb-immersive");
-    if (pill) pill.setAttribute("aria-hidden", "false");
   }
 
   function updateReadingProgress() {
@@ -163,14 +154,12 @@ window.CarolSongbook = (function () {
 
   function exitImmersive(resetScroll = false) {
     const modal = document.getElementById("songbook-modal");
-    const pill = document.getElementById("sb-immersive-pill");
     const box = document.getElementById("song-lyrics-box");
     if (isImmersive) {
       isImmersive = false;
       lastToggleAtMs = Date.now();
     }
     if (modal) modal.classList.remove("sb-immersive");
-    if (pill) pill.setAttribute("aria-hidden", "true");
     if (resetScroll && box) {
       box.scrollTop = 0;
       lastScrollTop = 0;
@@ -309,7 +298,6 @@ window.CarolSongbook = (function () {
   function onModalOpen() {
     bindImmersiveListenersOnce();
     exitImmersive(true);
-    updateImmersivePillLabel();
     requestAnimationFrame(() => {
       syncChromeLayout();
     });
@@ -835,10 +823,42 @@ window.CarolSongbook = (function () {
     return p;
   }
 
+  function toggleManglishView(forceState) {
+    const current = lastSongsList[activeIdx];
+    const hasMl =
+      current &&
+      window.MalayalamToManglish &&
+      typeof window.MalayalamToManglish.hasMalayalam === "function" &&
+      window.MalayalamToManglish.hasMalayalam(`${current.title || ""}\n${current.lyrics || ""}`);
+
+    const next = typeof forceState === "boolean" ? forceState : !manglishViewMode;
+    if (next && !hasMl) {
+      manglishViewMode = false;
+      if (window.showToast) window.showToast("This song is already in English / Manglish");
+      return;
+    }
+    manglishViewMode = next;
+    exitImmersive(true);
+    if (lastSongsList.length) render(lastSongsList, lastIsAdmin);
+    if (window.showToast) {
+      window.showToast(manglishViewMode ? "അ→Aa Manglish Full-Screen Read Mode" : "↩ Showing original Malayalam lyrics");
+    }
+  }
+
   function renderLyricsReader(boxEl, song, idx, list) {
     if (!boxEl || !song) return;
-    const cleaned = cleanLyrics(song.lyrics || "");
-    const songScript = detectScript(`${song.title || ""}\n${cleaned}`);
+    const rawCleaned = cleanLyrics(song.lyrics || "");
+    const hasMl =
+      window.MalayalamToManglish &&
+      typeof window.MalayalamToManglish.hasMalayalam === "function" &&
+      window.MalayalamToManglish.hasMalayalam(`${song.title || ""}\n${rawCleaned}`);
+    const isManglishActive = Boolean(manglishViewMode && hasMl);
+    const cleaned = isManglishActive ? window.MalayalamToManglish.convertText(rawCleaned) : rawCleaned;
+    const displayTitle =
+      isManglishActive && window.MalayalamToManglish.hasMalayalam(song.title || "")
+        ? window.MalayalamToManglish.convertTitle(song.title || "")
+        : song.title || "Untitled Carol";
+    const songScript = isManglishActive ? "latin" : detectScript(`${displayTitle}\n${cleaned}`);
     const songColor = getSongColor(song);
 
     const frag = document.createDocumentFragment();
@@ -865,15 +885,57 @@ window.CarolSongbook = (function () {
 
     const scriptBadge = document.createElement("span");
     scriptBadge.className = "sb-script-badge";
-    scriptBadge.textContent = songScript === "ml" ? "മലയാളം" : "English / Manglish";
+    scriptBadge.textContent = isManglishActive ? "Manglish" : songScript === "ml" ? "മലയാളം" : "English / Manglish";
     metaRow.appendChild(scriptBadge);
     header.appendChild(metaRow);
 
     const titleEl = document.createElement("h3");
-    titleEl.className = `sb-hymn-title ${detectScript(song.title) === "ml" ? "sb-script-ml" : "sb-script-latin"}`;
-    titleEl.textContent = song.title || "Untitled Carol";
+    titleEl.className = `sb-hymn-title ${detectScript(displayTitle) === "ml" ? "sb-script-ml" : "sb-script-latin"}`;
+    titleEl.textContent = displayTitle;
     header.appendChild(titleEl);
     inner.appendChild(header);
+
+    // Inline Manglish Read-Mode Action Bar (scrolls naturally with lyrics; Save / Edit / Revert)
+    if (isManglishActive) {
+      const banner = document.createElement("div");
+      banner.className = "sb-manglish-banner";
+
+      const lbl = document.createElement("span");
+      lbl.className = "sb-manglish-banner-label";
+      lbl.textContent = "✨ Manglish Read Mode";
+      banner.appendChild(lbl);
+
+      const actions = document.createElement("div");
+      actions.className = "sb-manglish-banner-actions";
+
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.className = "mini-btn mint";
+      saveBtn.textContent = "💾 Save Manglish";
+      saveBtn.addEventListener("click", () => {
+        if (window.saveCurrentManglishView) window.saveCurrentManglishView();
+      });
+      actions.appendChild(saveBtn);
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "mini-btn gold";
+      editBtn.textContent = "✏️ Edit";
+      editBtn.addEventListener("click", () => {
+        if (window.convertCurrentSongToManglish) window.convertCurrentSongToManglish();
+      });
+      actions.appendChild(editBtn);
+
+      const backBtn = document.createElement("button");
+      backBtn.type = "button";
+      backBtn.className = "mini-btn";
+      backBtn.textContent = "↩ മലയാളം";
+      backBtn.addEventListener("click", () => toggleManglishView(false));
+      actions.appendChild(backBtn);
+
+      banner.appendChild(actions);
+      inner.appendChild(banner);
+    }
 
     // 2. Stanza Parsing with Implicit & Explicit Chorus Detection
     const rawBlocks = cleaned ? cleaned.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean) : [];
@@ -1075,17 +1137,21 @@ window.CarolSongbook = (function () {
 
     const current = list[activeIdx];
     currentSongTitle = current.title || "Christmas Carol Karaoke";
-    updateImmersivePillLabel();
+    const hasMlCurrent =
+      window.MalayalamToManglish &&
+      typeof window.MalayalamToManglish.hasMalayalam === "function" &&
+      window.MalayalamToManglish.hasMalayalam(`${current.title || ""}\n${current.lyrics || ""}`);
+    if (!hasMlCurrent) manglishViewMode = false;
+
     if (boxEl) {
       renderLyricsReader(boxEl, current, activeIdx, list);
     }
 
     if (manglishBtn) {
-      const hasMl =
-        window.MalayalamToManglish &&
-        typeof window.MalayalamToManglish.hasMalayalam === "function" &&
-        window.MalayalamToManglish.hasMalayalam(`${current.title || ""}\n${current.lyrics || ""}`);
-      manglishBtn.style.display = hasMl ? "inline-flex" : "none";
+      manglishBtn.style.display = hasMlCurrent ? "inline-flex" : "none";
+      manglishBtn.classList.toggle("manglish-active", Boolean(manglishViewMode && hasMlCurrent));
+      manglishBtn.setAttribute("aria-pressed", manglishViewMode && hasMlCurrent ? "true" : "false");
+      manglishBtn.textContent = manglishViewMode && hasMlCurrent ? "↩ മലയാളം" : "അ→Aa Manglish";
     }
     if (editBtn) {
       // Allow both Admins AND regular ward members to edit any song & submit for approval
@@ -1137,6 +1203,7 @@ window.CarolSongbook = (function () {
     playbackSpeed = 1;
     applyPlaybackSpeed();
     activeIdx = idx;
+    manglishViewMode = false;
     exitImmersive(true);
     if (window.renderCurrentSongbook) window.renderCurrentSongbook();
   }
@@ -1278,6 +1345,11 @@ window.CarolSongbook = (function () {
     cleanLyrics,
     enterImmersive,
     exitImmersive,
+    toggleManglishView,
+    isManglishView: () => manglishViewMode,
+    resetManglishView: () => {
+      manglishViewMode = false;
+    },
     syncChromeLayout,
     onModalOpen,
     getActiveIdx: () => activeIdx,

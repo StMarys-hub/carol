@@ -2234,7 +2234,7 @@ function rerenderRouteMapOnly() {
   el.style.transform = "";
   const resetBtn = document.getElementById("btn-map-reset");
   if (resetBtn) resetBtn.style.display = mapZoom > 1 ? "grid" : "none";
-  el.innerHTML = renderOfflineRouteSvg(lastMapRenderArgs.computed, lastMapRenderArgs.nextIndex);
+  el.innerHTML = renderOfflineRouteSvg(lastMapRenderArgs.computed, lastMapRenderArgs.nextIndex, null, lastMapRenderArgs.liveStatus || "moving");
 }
 
 function zoomRouteMap(delta) {
@@ -2535,15 +2535,147 @@ function renderDancingSantaSceneSvg() {
   `;
 }
 
-function renderMovingSleighSceneSvg() {
+// ---------- Lightweight Live Weather for "Santa is Moving" Scene (30m cache, zero polling) ----------
+
+const WEATHER_CACHE_KEY = "carol_wx_v1";
+const WEATHER_TTL_MS = 30 * 60 * 1000;
+let currentWeatherState = null;
+let weatherFetchInFlight = false;
+
+function mapWmoToWeather(code, isDay) {
+  const c = Number(code);
+  const day = Number(isDay) === 1;
+  if ([71, 73, 75, 77, 85, 86].includes(c)) {
+    return { kind: "snow", label: "Snow", icon: "❄️" };
+  }
+  if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95) {
+    return { kind: "rain", label: c >= 95 ? "Storm" : "Rain", icon: c >= 95 ? "⛈️" : "🌧️" };
+  }
+  if ([2, 3, 45, 48].includes(c)) {
+    return { kind: "cloudy", label: c >= 45 ? "Foggy" : "Cloudy", icon: "☁️" };
+  }
+  if (day) {
+    return { kind: "sunny", label: "Clear", icon: "☀️" };
+  }
+  return { kind: "clear", label: "Clear", icon: "🌙" };
+}
+
+function maybeLoadWardWeather(computed) {
+  if (typeof fetch !== "function") return;
+  const validPt = (computed || []).find((s) => typeof s.lat === "number" && typeof s.lng === "number" && !Number.isNaN(s.lat) && !Number.isNaN(s.lng));
+  const lat = validPt ? Number(validPt.lat.toFixed(2)) : 35.06;
+  const lng = validPt ? Number(validPt.lng.toFixed(2)) : -80.78;
+  const coordKey = `${lat},${lng}`;
+
+  try {
+    const raw = localStorage.getItem(WEATHER_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.key === coordKey && parsed.ts && Date.now() - parsed.ts < WEATHER_TTL_MS && parsed.weather) {
+        currentWeatherState = parsed.weather;
+        return;
+      }
+    }
+  } catch (e) {}
+
+  if (weatherFetchInFlight || (typeof navigator !== "undefined" && navigator.onLine === false)) return;
+  weatherFetchInFlight = true;
+  setTimeout(async () => {
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const tid = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
+    try {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=weather_code,is_day&timezone=auto`;
+      const resp = await fetch(url, { signal: ctrl ? ctrl.signal : undefined });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (data && data.current && typeof data.current.weather_code === "number") {
+        const wx = mapWmoToWeather(data.current.weather_code, data.current.is_day);
+        currentWeatherState = wx;
+        try {
+          localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ key: coordKey, ts: Date.now(), weather: wx }));
+        } catch (e) {}
+        const trackHost = document.getElementById("hero-moving-track-host");
+        if (trackHost) {
+          trackHost.innerHTML = renderMovingSleighSceneSvg(currentWeatherState);
+        }
+      }
+    } catch (e) {
+      // Silent fallback to default starlight sky
+    } finally {
+      if (tid) clearTimeout(tid);
+      weatherFetchInFlight = false;
+    }
+  }, 900);
+}
+
+function renderMovingWeatherOverlaySvg(weather) {
+  const kind = weather && weather.kind ? weather.kind : "clear";
+  if (kind === "snow") {
+    return `
+      <g class="wx-snow-layer" fill="#F8FAFC">
+        <circle class="wx-snow-flake" cx="24" cy="4" r="1.5" />
+        <circle class="wx-snow-flake d2" cx="56" cy="2" r="1.8" />
+        <circle class="wx-snow-flake d3" cx="88" cy="6" r="1.4" />
+        <circle class="wx-snow-flake" cx="120" cy="3" r="1.7" />
+        <circle class="wx-snow-flake d2" cx="152" cy="5" r="1.5" />
+        <circle class="wx-snow-flake d3" cx="182" cy="2" r="1.8" />
+        <circle class="wx-snow-flake" cx="204" cy="6" r="1.3" />
+      </g>
+    `;
+  }
+  if (kind === "rain") {
+    return `
+      <g class="wx-rain-layer" stroke="#7DD3FC" stroke-width="1.2" stroke-linecap="round">
+        <line class="wx-rain-drop" x1="28" y1="2" x2="24" y2="10" />
+        <line class="wx-rain-drop d2" x1="58" y1="0" x2="54" y2="8" />
+        <line class="wx-rain-drop d3" x1="88" y1="4" x2="84" y2="12" />
+        <line class="wx-rain-drop" x1="118" y1="1" x2="114" y2="9" />
+        <line class="wx-rain-drop d2" x1="148" y1="3" x2="144" y2="11" />
+        <line class="wx-rain-drop d3" x1="178" y1="0" x2="174" y2="8" />
+        <line class="wx-rain-drop" x1="202" y1="4" x2="198" y2="12" />
+      </g>
+    `;
+  }
+  if (kind === "cloudy") {
+    return `
+      <g fill="#CBD5E1" opacity="0.34">
+        <g class="wx-cloud">
+          <ellipse cx="64" cy="12" rx="16" ry="5.5" />
+          <ellipse cx="74" cy="10" rx="11" ry="4.5" />
+        </g>
+        <g class="wx-cloud d2">
+          <ellipse cx="154" cy="11" rx="18" ry="5.5" />
+          <ellipse cx="165" cy="9" rx="12" ry="4.5" />
+        </g>
+      </g>
+    `;
+  }
+  if (kind === "sunny") {
+    return `
+      <g class="wx-sun-rays">
+        <circle cx="48" cy="13" r="6" fill="#FBBF24" opacity="0.88" />
+        <circle cx="48" cy="13" r="10" fill="#FDE68A" opacity="0.22" />
+      </g>
+    `;
+  }
+  return `
+    <circle cx="34" cy="11" r="1.2" fill="#FDE68A" opacity="0.65" />
+    <circle cx="98" cy="8" r="1.4" fill="#FDE68A" opacity="0.7" />
+    <circle cx="158" cy="12" r="1.1" fill="#FDE68A" opacity="0.55" />
+  `;
+}
+
+function renderMovingSleighSceneSvg(weather = currentWeatherState) {
+  const wxBadge = weather && weather.label
+    ? `<span class="wx-badge">${escapeHtml(weather.icon || "")} ${escapeHtml(weather.label)}</span>`
+    : "";
   return `
     <div class="hero-santa-moving-track" aria-hidden="true">
+      ${wxBadge}
       <svg class="moving-scene-backdrop" viewBox="0 0 260 48" preserveAspectRatio="none" width="100%" height="46" fill="none">
         <!-- Starlight Path -->
         <line x1="10" y1="34" x2="212" y2="34" stroke="#F5C542" stroke-width="1.5" stroke-dasharray="4 5" opacity="0.55" />
-        <circle cx="34" cy="11" r="1.2" fill="#FDE68A" opacity="0.65" />
-        <circle cx="98" cy="8" r="1.4" fill="#FDE68A" opacity="0.7" />
-        <circle cx="158" cy="12" r="1.1" fill="#FDE68A" opacity="0.55" />
+        ${renderMovingWeatherOverlaySvg(weather)}
         <!-- Cozy Destination Home Anchored on Right -->
         <g transform="translate(212, 8)">
           <path d="M2 16 L20 2 L38 16 Z" fill="#DC2626" stroke="#F5C542" stroke-width="1.3" stroke-linejoin="round" />
@@ -2582,7 +2714,16 @@ function renderMovingSleighSceneSvg() {
   `;
 }
 
-function renderMapSantaNodeSvg(px, py) {
+function renderMapSantaNodeSvg(px, py, showCircle = true) {
+  if (!showCircle) {
+    return `
+      <g transform="translate(${px.toFixed(1)}, ${py.toFixed(1)})">
+        <g class="map-santa-bob">
+          <g transform="translate(-11, -11.6) scale(0.94)">${SANTA_FACE_SVG_INNER}</g>
+        </g>
+      </g>
+    `;
+  }
   return `
     <g transform="translate(${px.toFixed(1)}, ${py.toFixed(1)})">
       <circle cx="0" cy="0" r="16.5" fill="rgba(245,158,11,0.3)" />
@@ -2594,9 +2735,9 @@ function renderMapSantaNodeSvg(px, py) {
   `;
 }
 
-function renderOfflineRouteSvg(computed, nextIndex, printOpts = null) {
+function renderOfflineRouteSvg(computed, nextIndex, printOpts = null, liveStatus = "moving") {
   const isPrint = !!printOpts;
-  if (!isPrint) lastMapRenderArgs = { computed, nextIndex };
+  if (!isPrint) lastMapRenderArgs = { computed, nextIndex, liveStatus };
   const zoomVal = isPrint ? 1 : mapZoom;
   const panXVal = isPrint ? 0 : mapPanX;
   const panYVal = isPrint ? 0 : mapPanY;
@@ -2766,6 +2907,12 @@ function renderOfflineRouteSvg(computed, nextIndex, printOpts = null) {
 
   let activeLinesSvg = "";
   let legBadgesSvg = "";
+  const santaOnLink =
+    !isPrint &&
+    liveStatus === "moving" &&
+    nextIndex > 0 &&
+    Boolean(projected[nextIndex - 1]) &&
+    Boolean(projected[nextIndex]);
   const placedBoxes = []; // Track placed label & distance pill boxes for collision avoidance
   const ctrlAvoidBoxes = isPrint
     ? []
@@ -2817,9 +2964,9 @@ function renderOfflineRouteSvg(computed, nextIndex, printOpts = null) {
       activeLinesSvg += `<polygon points="4.2,0 -2.6,-2.9 -1.2,0 -2.6,2.9" fill="${stroke}" opacity="0.92" transform="translate(${ax.toFixed(1)},${ay.toFixed(1)}) rotate(${ang.toFixed(1)})" />`;
     }
 
-    // Smart collision-safe per-leg distance pill on segments long enough
+    // Smart collision-safe per-leg distance pill on segments long enough (skip active moving-Santa link)
     const minSegForMiles = isPrint ? 34 : 42;
-    if (showMilesVal && segLen >= minSegForMiles && (isWalk || typeof legMiles === "number")) {
+    if (showMilesVal && !(santaOnLink && i === nextIndex) && segLen >= minSegForMiles && (isWalk || typeof legMiles === "number")) {
       const mx = (p1.x + p2.x) / 2;
       const my = (p1.y + p2.y) / 2;
       if (mx > 20 && mx < W - 18 && my > 16 && my < H - 14) {
@@ -2890,7 +3037,7 @@ function renderOfflineRouteSvg(computed, nextIndex, printOpts = null) {
       <g style="cursor:pointer;" onclick="selectMapPin('${s.id}')">
         <title>#${idx + 1} ${escapeHtml(s.family_name)} — ${escapeHtml(s.address)}</title>
         ${
-          isCur && !isPrint
+          isCur && !isPrint && !santaOnLink
             ? renderMapSantaNodeSvg(p.x, p.y)
             : `${isCur ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="15.5" fill="rgba(245,158,11,0.3)" />` : ""}
                <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isCur ? 11.2 : 9.6}" fill="${fill}" stroke="${stroke}" stroke-width="2" />
@@ -2973,7 +3120,22 @@ function renderOfflineRouteSvg(computed, nextIndex, printOpts = null) {
   const svgDefs = isPrint
     ? ""
     : `<defs><filter id="pinShadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.4" stdDeviation="1.6" flood-color="#000000" flood-opacity="0.38" /></filter></defs>`;
-  const pinsLayer = isPrint ? `<g>${activePinsSvg}</g>` : `<g filter="url(#pinShadow)">${activePinsSvg}</g>`;
+  let movingSantaSvg = "";
+  if (santaOnLink) {
+    const pPrev = projected[nextIndex - 1];
+    const pNext = projected[nextIndex];
+    const sx = (pPrev.x + pNext.x) / 2;
+    const sy = (pPrev.y + pNext.y) / 2;
+    const destStop = computed[nextIndex];
+    movingSantaSvg = `
+      <g class="map-santa-on-link" style="cursor:pointer;" onclick="selectMapPin('${destStop.id}')">
+        <title>🛷 Santa is moving to #${nextIndex + 1} ${escapeHtml(destStop.family_name)}</title>
+        ${renderMapSantaNodeSvg(sx, sy, false)}
+      </g>
+    `;
+  }
+
+  const pinsLayer = isPrint ? `<g>${activePinsSvg}</g>` : `<g filter="url(#pinShadow)">${activePinsSvg}${movingSantaSvg}</g>`;
   return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block;width:100%;height:${!isPrint && mapFullscreen ? "100%" : "auto"};" role="img" aria-label="Multi-day offline route map">${svgDefs}${gridSvg}${otherDaysSvg}${activeLinesSvg}${legBadgesSvg}${pinsLayer}${labelsSvg}${userDotSvg}${compassSvg}</svg>`;
 }
 
@@ -3206,7 +3368,7 @@ function render() {
     }
   }
   document.getElementById("snapshot-miles-label").textContent = `• ${totalMiles.toFixed(1)} mi • ${computed.length} stops`;
-  document.getElementById("route-svg-container").innerHTML = renderOfflineRouteSvg(computed, currentStop ? currentStop.index : -1);
+  document.getElementById("route-svg-container").innerHTML = renderOfflineRouteSvg(computed, currentStop ? currentStop.index : -1, null, liveState.status);
   initRouteMapPanHandlers();
   const mapLegs = window.CarolOptimizer.buildChunkedGoogleMapsLegs(computed, 9);
   document.getElementById("snapshot-map-links").innerHTML = mapLegs
@@ -3288,13 +3450,14 @@ function render() {
         ? `Just visited #${lastVisited.index + 1} ${lastVisited.family_name} • Heading here now`
         : `Gather at ${minutesToTimeStr(timeStrToMinutes(activeDay.start_time))} • Get ready!`;
 
+      maybeLoadWardWeather(computed);
       stageHtml = `
         <div class="hero-stage hero-stage-moving">
           <div class="hero-stage-top">
             <span class="hero-live-pill moving"><span class="live-dot-pulse" aria-hidden="true"></span>LIVE • ON THE WAY</span>
             <span class="hero-stop-counter">${stopCounterText}</span>
           </div>
-          ${renderMovingSleighSceneSvg()}
+          <div id="hero-moving-track-host">${renderMovingSleighSceneSvg()}</div>
           <div class="hero-stage-headline">${escapeHtml(movingHeadline)}</div>
           <div class="hero-stage-sub">${escapeHtml(movingSub)}</div>
         </div>
@@ -3845,6 +4008,15 @@ async function setCarolsLiveAction(action, dayId, houseId, isRetry = false) {
           ? `↩ Switched back to moving toward ${house.family_name}`
           : `🛷 Moving to next house! Updated for all phones.`
       );
+
+      // Offer 1-tap popup-safe Heads-Up WhatsApp prompt for the next unvisited house
+      if (action === "departed" && !isRetry && dayObj.live_stop_id) {
+        const nextSched = calculateSchedule(dayObj, getDayHouses(dayId), { live: true });
+        const nextStop = nextSched.computed.find((s) => s.id === dayObj.live_stop_id && !s.visited);
+        if (nextStop) {
+          openPostDepartHeadsUpPrompt(nextStop);
+        }
+      }
     } catch (err) {
       const errMsg = String((err && (err.message || err.code)) || "");
       if (errMsg === "INVALID_ADMIN_CODE") {
@@ -3867,6 +4039,32 @@ async function setCarolsLiveAction(action, dayId, houseId, isRetry = false) {
       showToast("⚠️ Couldn't save — tap Retry Save");
     }
   });
+}
+
+let postDepartHeadsUpHouseId = null;
+
+function openPostDepartHeadsUpPrompt(nextStop) {
+  const modal = document.getElementById("post-depart-headsup-modal");
+  if (!modal || !nextStop) return;
+  postDepartHeadsUpHouseId = nextStop.id;
+  const titleEl = document.getElementById("post-depart-headsup-title");
+  const bodyEl = document.getElementById("post-depart-headsup-body");
+  if (titleEl) {
+    titleEl.textContent = `🛷 Moving to #${nextStop.index + 1} ${nextStop.family_name}`;
+  }
+  if (bodyEl) {
+    bodyEl.textContent = `Would you like to send a WhatsApp Heads-Up message to ${nextStop.family_name} (ETA ${nextStop.arrivalFormatted})?`;
+  }
+  modal.classList.add("open");
+}
+
+function confirmPostDepartHeadsUp() {
+  const targetId = postDepartHeadsUpHouseId;
+  postDepartHeadsUpHouseId = null;
+  closeModal("post-depart-headsup-modal");
+  if (targetId) {
+    sendHostHeadsUp(targetId);
+  }
 }
 
 async function retryPendingCoordinatorOp() {
@@ -4969,6 +5167,7 @@ function closeSongbookModal() {
   window.CarolSongbook.stopAudio();
   closeAddSongPanel();
   if (window.CarolSongbook.clearSearch) window.CarolSongbook.clearSearch(true);
+  if (window.CarolSongbook.resetManglishView) window.CarolSongbook.resetManglishView();
   if (window.CarolSongbook.exitImmersive) window.CarolSongbook.exitImmersive(false);
   document.body.classList.remove("sb-modal-open");
   closeModal("songbook-modal");
@@ -5058,6 +5257,47 @@ function makeUniqueManglishTitle(baseTitle) {
   let n = 2;
   while (existingTitles.has(`${stem} (Manglish ${n})`.toLowerCase())) n++;
   return `${stem} (Manglish ${n})`;
+}
+
+async function saveCurrentManglishView() {
+  if (!window.MalayalamToManglish) return showToast("Manglish converter not loaded");
+  const songs = getCombinedSongs();
+  const idx = window.CarolSongbook.getActiveIdx();
+  const current = songs[idx];
+  if (!current) return showToast("No song selected");
+
+  const rawTitle = String(current.title || "").trim();
+  const rawLyrics = window.CarolSongbook.cleanLyrics(current.lyrics || "");
+  if (!window.MalayalamToManglish.hasMalayalam(`${rawTitle}\n${rawLyrics}`)) {
+    return showToast("This song is already in English / Manglish");
+  }
+
+  const convertedLyrics = window.MalayalamToManglish.convertText(rawLyrics);
+  const titleHadMl = window.MalayalamToManglish.hasMalayalam(rawTitle);
+  const strippedRawTitle = rawTitle.replace(/\s*\(Manglish(?:\s+\d+)?\)\s*$/i, "").trim() || rawTitle;
+  const baseConvertedTitle = titleHadMl
+    ? window.MalayalamToManglish.convertTitle(rawTitle)
+    : `${strippedRawTitle} (Manglish)`;
+  const uniqueTitle = makeUniqueManglishTitle(baseConvertedTitle);
+  const existingColor = window.CarolSongbook.getSongColor ? window.CarolSongbook.getSongColor(current) : "";
+
+  const editIdEl = document.getElementById("edit-song-id");
+  const titleEl = document.getElementById("new-song-title");
+  const lyricsEl = document.getElementById("new-song-lyrics");
+  const audioEl = document.getElementById("new-song-audio");
+  const urlEl = document.getElementById("new-song-url");
+  const langBaseEl = document.getElementById("new-song-lang-base");
+
+  if (editIdEl) editIdEl.value = "";
+  if (titleEl) titleEl.value = uniqueTitle;
+  if (lyricsEl) lyricsEl.value = convertedLyrics;
+  if (audioEl) audioEl.value = current.karaoke_audio_url || "";
+  if (urlEl) urlEl.value = current.source_url || "";
+  if (langBaseEl) langBaseEl.value = "Manglish";
+  selectSongColor(existingColor);
+
+  await saveNewSong();
+  if (window.CarolSongbook.resetManglishView) window.CarolSongbook.resetManglishView();
 }
 
 function convertCurrentSongToManglish() {
@@ -5391,11 +5631,23 @@ let sbPrintScope = "all"; // "all" | "current" | "selected"
 let sbPrintLang = "both-sep"; // "both-sep" | "ml" | "en"
 let sbPrintSize = "standard"; // "standard" | "12pt" | "large"
 
+function doesSongMatchPrintLang(song, langChoice) {
+  if (!song) return false;
+  const clean = (txt) =>
+    window.CarolSongbook && window.CarolSongbook.cleanLyrics
+      ? window.CarolSongbook.cleanLyrics(txt)
+      : String(txt || "").replace(/\[\s*[FMA]\s*\]\s*/gi, "").trim();
+  const cleaned = clean(song.lyrics || "");
+  if (!cleaned) return false;
+  const p = splitLyricsByScript(cleaned);
+  if (langChoice === "ml") return Boolean(p.ml);
+  if (langChoice === "en") return Boolean(p.en);
+  return Boolean(p.ml || p.en);
+}
+
 function openSongbookPrintModal() {
   const songs = getCombinedSongs();
   if (!songs.length) return showToast("No songs available to print");
-  const allSub = document.getElementById("sb-scope-all-sub");
-  if (allSub) allSub.textContent = `${songs.length} ${songs.length === 1 ? "song" : "songs"}`;
 
   const listEl = document.getElementById("sb-select-songs-list");
   if (listEl) {
@@ -5444,50 +5696,88 @@ function setAllPrintSongsSelected(checked) {
 }
 
 function updatePrintSelectedCount() {
+  const songs = getCombinedSongs();
   const items = Array.from(document.querySelectorAll("#sb-select-songs-list .sb-select-item"));
   let selectedCount = 0;
-  items.forEach((lbl) => {
+  let matchingSelectedCount = 0;
+  items.forEach((lbl, i) => {
     const cb = lbl.querySelector('input[type="checkbox"]');
     const isChk = Boolean(cb && cb.checked);
+    const matchesLang = doesSongMatchPrintLang(songs[i], sbPrintLang);
     lbl.classList.toggle("checked", isChk);
-    if (isChk) selectedCount++;
+    lbl.classList.toggle("lang-mismatch", !matchesLang);
+    if (isChk) {
+      selectedCount++;
+      if (matchesLang) matchingSelectedCount++;
+    }
   });
   const countEl = document.getElementById("sb-selected-count");
   const pickSub = document.getElementById("sb-scope-pick-sub");
-  if (countEl) countEl.textContent = `${selectedCount} of ${items.length} picked`;
-  if (pickSub) pickSub.textContent = sbPrintScope === "selected" ? `${selectedCount} picked` : "Custom list";
-  updateSongbookPrintGoButton(selectedCount);
+  if (countEl) {
+    countEl.textContent =
+      matchingSelectedCount !== selectedCount
+        ? `${matchingSelectedCount} match (${selectedCount} picked)`
+        : `${selectedCount} of ${items.length} picked`;
+  }
+  if (pickSub) pickSub.textContent = sbPrintScope === "selected" ? `${matchingSelectedCount} picked` : "Custom list";
+  updateSongbookPrintGoButton(matchingSelectedCount);
 }
 
-function updateSongbookPrintGoButton(selectedCountOverride) {
+function updateSongbookPrintGoButton(matchingPickedOverride) {
   const btn = document.getElementById("btn-sb-print-go");
   if (!btn) return;
   const songs = getCombinedSongs();
   const sizeTag = sbPrintSize === "12pt" ? " • 12pt" : sbPrintSize === "large" ? " • 14pt" : "";
+  const langTag =
+    sbPrintLang === "ml" ? " Malayalam" : sbPrintLang === "en" ? " English" : "";
 
   if (sbPrintScope === "current") {
     const idx = window.CarolSongbook ? window.CarolSongbook.getActiveIdx() : 0;
     const cur = songs[idx] || songs[0];
     const shortTitle = cur ? String(cur.title || "").slice(0, 22) : "Song";
-    btn.disabled = false;
-    btn.textContent = `🖨️ Print #${idx + 1} ${shortTitle}${cur && String(cur.title || "").length > 22 ? "…" : ""}${sizeTag}`;
+    const matches = doesSongMatchPrintLang(cur, sbPrintLang);
+    btn.disabled = !matches;
+    btn.textContent = matches
+      ? `🖨️ Print #${idx + 1} ${shortTitle}${cur && String(cur.title || "").length > 22 ? "…" : ""}${sizeTag}`
+      : `No${langTag} lyrics in #${idx + 1}`;
   } else if (sbPrintScope === "selected") {
-    const picked =
-      typeof selectedCountOverride === "number"
-        ? selectedCountOverride
-        : document.querySelectorAll('#sb-select-songs-list input[type="checkbox"]:checked').length;
+    let picked = matchingPickedOverride;
+    if (typeof picked !== "number") {
+      picked = Array.from(document.querySelectorAll('#sb-select-songs-list input[type="checkbox"]:checked'))
+        .map((el) => parseInt(el.value, 10))
+        .filter((idx) => doesSongMatchPrintLang(songs[idx], sbPrintLang)).length;
+    }
     btn.disabled = picked === 0;
     btn.textContent =
       picked === 0
-        ? "✨ Pick at least 1 song above"
-        : `🖨️ Print ${picked} Picked ${picked === 1 ? "Song" : "Songs"}${sizeTag}`;
+        ? `✨ No matching${langTag} songs picked`
+        : `🖨️ Print ${picked}${langTag} ${picked === 1 ? "Song" : "Songs"}${sizeTag}`;
   } else {
-    btn.disabled = false;
-    btn.textContent = `🖨️ Print All ${songs.length} Songs${sizeTag}`;
+    const matchingAll = songs.filter((s) => doesSongMatchPrintLang(s, sbPrintLang)).length;
+    btn.disabled = matchingAll === 0;
+    btn.textContent =
+      matchingAll === 0
+        ? `No${langTag} songs available`
+        : `🖨️ Print ${matchingAll}${langTag} ${matchingAll === 1 ? "Song" : "Songs"}${sizeTag}`;
   }
 }
 
 function syncSongbookPrintModalUI() {
+  const songs = getCombinedSongs();
+  const bothCount = songs.filter((s) => doesSongMatchPrintLang(s, "both-sep")).length;
+  const mlCount = songs.filter((s) => doesSongMatchPrintLang(s, "ml")).length;
+  const enCount = songs.filter((s) => doesSongMatchPrintLang(s, "en")).length;
+  const activeCount = sbPrintLang === "ml" ? mlCount : sbPrintLang === "en" ? enCount : bothCount;
+
+  const allSub = document.getElementById("sb-scope-all-sub");
+  if (allSub) allSub.textContent = `${activeCount} ${activeCount === 1 ? "song" : "songs"}`;
+  const bothSub = document.getElementById("sb-lang-both-sub");
+  if (bothSub) bothSub.textContent = `ML + EN (${bothCount})`;
+  const mlSub = document.getElementById("sb-lang-ml-sub");
+  if (mlSub) mlSub.textContent = `${mlCount} ${mlCount === 1 ? "song" : "songs"}`;
+  const enSub = document.getElementById("sb-lang-en-sub");
+  if (enSub) enSub.textContent = `${enCount} ${enCount === 1 ? "song" : "songs"}`;
+
   document.querySelectorAll("[data-sb-scope]").forEach((el) => {
     el.classList.toggle("active", el.getAttribute("data-sb-scope") === sbPrintScope);
   });
@@ -5504,7 +5794,6 @@ function syncSongbookPrintModalUI() {
   const preview = document.getElementById("sb-current-song-preview");
   if (preview) {
     if (sbPrintScope === "current") {
-      const songs = getCombinedSongs();
       const idx = window.CarolSongbook ? window.CarolSongbook.getActiveIdx() : 0;
       const cur = songs[idx] || songs[0];
       preview.textContent = cur ? `📄 Currently open: #${idx + 1} ${cur.title}` : "";
@@ -8119,9 +8408,9 @@ function setAdminWakePref(val) {
 }
 
 function openSettingsModal() {
+  syncAdminDevicePrefPills();
   const isUnlocked = adminSession.unlocked && adminSession.wardId === activeWardId;
   if (isUnlocked) {
-    syncAdminDevicePrefPills();
     document.getElementById("admin-modal-title").textContent = `⚙️ Settings & Admin • ${CFG.WARDS[activeWardId].short}`;
     document.getElementById("admin-login-gate").style.display = "none";
     document.getElementById("admin-portal-body").style.display = "block";
@@ -8129,8 +8418,6 @@ function openSettingsModal() {
     document.getElementById("admin-modal").classList.add("open");
     return;
   }
-  document.getElementById("cfg-nav-app").value = prefs.primaryNavApp || "google";
-  document.getElementById("cfg-wakelock").value = prefs.autoWakeLock ? "on" : "off";
   document.getElementById("settings-modal").classList.add("open");
 }
 
@@ -8142,19 +8429,6 @@ function saveAdminAppPrefs() {
   else releaseWakeLock();
   render();
   showToast("App preferences saved");
-}
-
-function saveUserSettings() {
-  prefs.primaryNavApp = document.getElementById("cfg-nav-app").value;
-  prefs.autoWakeLock = document.getElementById("cfg-wakelock").value === "on";
-  savePrefs();
-
-  if (prefs.autoWakeLock) acquireWakeLockIfEnabled();
-  else releaseWakeLock();
-
-  closeModal("settings-modal");
-  render();
-  showToast("Settings saved");
 }
 
 // Close ANY open modal/popup or Full Screen Map with Escape key

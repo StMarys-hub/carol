@@ -333,6 +333,12 @@ html.light-theme .sticky-header {
   gap: 3px;
   font-family: inherit;
 }
+#btn-header-songbook {
+  color: #F5C542;
+}
+html.light-theme #btn-header-songbook {
+  color: #B45309;
+}
 .icon-btn:active {
   transform: scale(0.95);
 }
@@ -1203,6 +1209,75 @@ html.light-theme .santa-note-2 {
   50% { transform: translateY(0.5px); }
   75% { transform: translateY(-2.5px); }
   100% { left: calc(100% - 58px); transform: translateY(0.5px); }
+}
+
+/* Lightweight GPU-Composited Weather Overlays on "Santa is Moving" Card */
+.wx-badge {
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(6, 20, 16, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(248, 250, 252, 0.9);
+  pointer-events: none;
+  z-index: 2;
+}
+html.light-theme .wx-badge {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #1E293B;
+}
+.wx-snow-flake {
+  animation: wxSnowFall 3.4s linear infinite;
+  will-change: transform, opacity;
+}
+.wx-snow-flake.d2 { animation-duration: 4.1s; animation-delay: -1.1s; }
+.wx-snow-flake.d3 { animation-duration: 2.9s; animation-delay: -2.0s; }
+@keyframes wxSnowFall {
+  0% { transform: translate(0, -6px); opacity: 0; }
+  15% { opacity: 0.92; }
+  85% { opacity: 0.85; }
+  100% { transform: translate(-8px, 44px); opacity: 0; }
+}
+.wx-rain-drop {
+  animation: wxRainFall 1.05s linear infinite;
+  will-change: transform, opacity;
+}
+.wx-rain-drop.d2 { animation-duration: 0.9s; animation-delay: -0.35s; }
+.wx-rain-drop.d3 { animation-duration: 1.2s; animation-delay: -0.7s; }
+@keyframes wxRainFall {
+  0% { transform: translate(4px, -10px); opacity: 0; }
+  15% { opacity: 0.85; }
+  90% { opacity: 0.75; }
+  100% { transform: translate(-8px, 46px); opacity: 0; }
+}
+.wx-cloud {
+  animation: wxCloudDrift 14s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.wx-cloud.d2 { animation-duration: 18s; animation-delay: -5s; }
+@keyframes wxCloudDrift {
+  0% { transform: translateX(-6px); }
+  100% { transform: translateX(12px); }
+}
+.wx-sun-rays {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wxSunPulse 4.5s ease-in-out infinite;
+}
+@keyframes wxSunPulse {
+  0%, 100% { opacity: 0.82; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wx-snow-flake, .wx-rain-drop, .wx-cloud, .wx-sun-rays {
+    animation: none !important;
+  }
 }
 
 .hero-body {
@@ -2318,75 +2393,6 @@ html.light-theme .songbook-chrome {
   padding-top: 14px;
 }
 
-/* Floating Escape-Hatch Pill in Full-Screen Read Mode */
-.sb-immersive-pill {
-  display: none;
-  position: absolute;
-  top: calc(8px + env(safe-area-inset-top, 0px));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 20;
-  max-width: calc(100% - 20px);
-  align-items: center;
-  background: rgba(7, 26, 20, 0.86);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid var(--border-strong);
-  border-radius: 99px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36);
-  overflow: hidden;
-}
-html.light-theme .sb-immersive-pill {
-  background: rgba(255, 255, 255, 0.92);
-  border-color: rgba(15, 23, 42, 0.22);
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
-}
-#songbook-modal.sb-immersive .sb-immersive-pill {
-  display: inline-flex;
-}
-.sb-pill-reveal {
-  min-height: 40px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 12px 0 14px;
-  background: transparent;
-  border: none;
-  color: var(--text-primary);
-  font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 800;
-  cursor: pointer;
-  min-width: 0;
-}
-.sb-pill-title {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 52vw;
-}
-.sb-pill-caret {
-  color: var(--accent-gold);
-  font-weight: 900;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-html.light-theme .sb-pill-caret {
-  color: #B45309;
-}
-.sb-pill-close {
-  min-width: 42px;
-  min-height: 40px;
-  background: transparent;
-  border: none;
-  border-left: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-  font-weight: 900;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
 /* Docked Bottom Karaoke Audio Bar inside Songbook */
 #songbook-modal .karaoke-bar {
   flex: 0 0 auto;
@@ -2631,10 +2637,74 @@ html.light-theme .karaoke-skip-btn.speed-fast {
   border-bottom: 1px solid var(--border-subtle);
   scrollbar-width: none;
 }
+#btn-song-search {
+  border: 1.5px solid #38BDF8;
+  color: #7DD3FC;
+  background: rgba(56, 189, 248, 0.12);
+}
+html.light-theme #btn-song-search {
+  border-color: #0284C7;
+  color: #0369A1;
+  background: rgba(2, 132, 199, 0.09);
+}
 #btn-song-search.search-active {
   border-color: var(--accent-gold);
   color: var(--accent-gold);
-  background: rgba(245, 197, 66, 0.14);
+  background: rgba(245, 197, 66, 0.16);
+}
+html.light-theme #btn-song-search.search-active {
+  border-color: #B45309;
+  color: #92400E;
+  background: rgba(217, 119, 6, 0.14);
+}
+#btn-manglish-song.manglish-active {
+  border-color: var(--accent-gold);
+  color: #111827;
+  background: var(--accent-gold);
+  font-weight: 900;
+}
+html.light-theme #btn-manglish-song.manglish-active {
+  border-color: #B45309;
+  color: #FFFFFF;
+  background: #B45309;
+}
+.sb-manglish-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background: rgba(217, 164, 65, 0.10);
+  border: 1px solid rgba(217, 164, 65, 0.35);
+}
+html.light-theme .sb-manglish-banner {
+  background: rgba(180, 83, 9, 0.08);
+  border-color: rgba(180, 83, 9, 0.30);
+}
+.sb-manglish-banner-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--accent-gold);
+}
+html.light-theme .sb-manglish-banner-label {
+  color: #92400E;
+}
+.sb-manglish-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sb-select-item.lang-mismatch {
+  opacity: 0.48;
+}
+.nav-brand-ico {
+  display: inline-block;
+  vertical-align: -3px;
+  margin-right: 3px;
+  flex-shrink: 0;
 }
 .song-search-wrap {
   position: relative;

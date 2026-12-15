@@ -25,7 +25,7 @@
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=83" />
+  <link rel="stylesheet" href="./styles.css?v=84" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -162,7 +162,7 @@
           </div>
         </div>
         <div class="header-actions">
-          <button class="icon-btn" onclick="openSongbookModal()" title="Carol Songbook" aria-label="Carol Songbook">🎵</button>
+          <button id="btn-header-songbook" class="icon-btn" onclick="openSongbookModal()" title="Carol Songbook" aria-label="Carol Songbook"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3" fill="currentColor"/><circle cx="18" cy="16" r="3" fill="currentColor"/></svg></button>
           <button id="btn-theme" class="icon-btn" onclick="toggleTheme()" title="Night / Snow Theme" aria-label="Toggle Theme">🌙</button>
           <button id="btn-large-print" class="icon-btn" onclick="toggleLargePrint()" title="Large Print" aria-label="Large Print">Aa+</button>
           <button class="icon-btn" onclick="openQuickHelpModal()" title="Quick Help" aria-label="Quick Help">?</button>
@@ -393,15 +393,6 @@
         <div id="sb-read-progress-fill" class="sb-read-progress-fill"></div>
       </div>
 
-      <!-- Floating Top Escape Pill (Shown only while reading in full-screen immersive mode) -->
-      <div id="sb-immersive-pill" class="sb-immersive-pill" aria-hidden="true">
-        <button type="button" class="sb-pill-reveal" onclick="CarolSongbook.exitImmersive(false)" aria-label="Show songbook controls">
-          <span id="sb-pill-title" class="sb-pill-title">🎵 Song</span>
-          <span class="sb-pill-caret">▾ Controls</span>
-        </button>
-        <button type="button" class="sb-pill-close" onclick="closeSongbookModal()" title="Close Songbook" aria-label="Close Songbook">✕</button>
-      </div>
-
       <!-- Collapsible Top Chrome (Glides smoothly offscreen on scroll without shifting lyric line height) -->
       <div id="songbook-chrome" class="songbook-chrome">
         <div class="modal-header">
@@ -422,7 +413,7 @@
             </button>
           </div>
           <div class="song-font-btns">
-            <button type="button" id="btn-manglish-song" class="icon-btn btn-manglish-toolbar" onclick="convertCurrentSongToManglish()" title="Convert Malayalam song to Manglish &amp; add as a new song" aria-label="Convert Malayalam song to Manglish as a new song" style="display: none;">അ→Aa Manglish</button>
+            <button type="button" id="btn-manglish-song" class="icon-btn btn-manglish-toolbar" onclick="CarolSongbook.toggleManglishView()" title="View Manglish lyrics in full-screen read mode" aria-label="View Manglish lyrics in full-screen read mode" aria-pressed="false" style="display: none;">അ→Aa Manglish</button>
             <button id="btn-edit-song" class="icon-btn" onclick="openEditCurrentSong()" title="Edit Song / Audio URL" style="display: none;">✏️ Edit</button>
             <button id="btn-delete-song" class="icon-btn" onclick="deleteCurrentSong()" title="Delete Song" aria-label="Delete Song" style="display: none; color: var(--accent-crimson-soft); border-color: var(--accent-crimson);">🗑️</button>
             <button class="icon-btn" onclick="toggleAddSongPanel()">+ Add Song</button>
@@ -821,15 +812,15 @@
               <div class="sb-opt-label">Primary Maps App</div>
               <div class="sb-seg-grid" role="radiogroup" aria-label="Primary Maps App">
                 <button type="button" class="sb-seg-btn active" data-adm-nav="google" onclick="setAdminNavPref('google')">
-                  <span class="sb-seg-main">🗺️ Google</span>
+                  <span class="sb-seg-main"><svg class="nav-brand-ico" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 2C8.13 2 5 5.13 5 9c0 1.74.64 3.33 1.7 4.56l5.3-4.56V2z"/><path fill="#4285F4" d="M12 2v7l5.3 4.56A6.96 6.96 0 0 0 19 9c0-3.87-3.13-7-7-7z"/><path fill="#FBBC04" d="M6.7 13.56C8.12 15.22 10.2 18.02 12 22V9l-5.3 4.56z"/><path fill="#34A853" d="M12 9v13c1.8-3.98 3.88-6.78 5.3-8.44L12 9z"/><circle cx="12" cy="9" r="2.7" fill="#FFFFFF"/></svg> Google</span>
                   <span class="sb-seg-sub">Default</span>
                 </button>
                 <button type="button" class="sb-seg-btn" data-adm-nav="apple" onclick="setAdminNavPref('apple')">
-                  <span class="sb-seg-main">🍎 Apple</span>
+                  <span class="sb-seg-main"><svg class="nav-brand-ico" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="#F1F5F9"/><path d="M2 7a5 5 0 0 1 5-5h5v10H2V7z" fill="#4ADE80"/><path d="M12 2h5a5 5 0 0 1 5 5v5H12V2z" fill="#60A5FA"/><path d="M2 12h20v3.2H2z" fill="#FACC15"/><path d="M9.5 2h3v20h-3z" fill="#FFFFFF"/><circle cx="15.5" cy="15.5" r="5" fill="#2563EB" stroke="#FFFFFF" stroke-width="1.3"/><path d="M15.5 12.6l2.2 5.1-2.2-1.1-2.2 1.1z" fill="#FFFFFF"/></svg> Apple</span>
                   <span class="sb-seg-sub">iOS Maps</span>
                 </button>
                 <button type="button" class="sb-seg-btn" data-adm-nav="waze" onclick="setAdminNavPref('waze')">
-                  <span class="sb-seg-main">🧭 Waze</span>
+                  <span class="sb-seg-main"><svg class="nav-brand-ico" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#33CCFF" stroke="#0F172A" stroke-width="1.4" stroke-linejoin="round" d="M12.6 4.2c4.4 0 7.7 3 7.7 6.9 0 3.7-2.8 6.5-6.9 6.8H8.6c-2.6 0-4.9-1.5-5.3-3.4-.1-.5.3-.9.8-.9 1.1 0 1.6-.6 1.6-1.8 0-4.3 2.9-7.6 6.9-7.6z"/><circle cx="11.2" cy="9.6" r="1.05" fill="#0F172A"/><circle cx="15.4" cy="9.6" r="1.05" fill="#0F172A"/><path d="M10.8 12.6c.8 1.2 2.4 1.6 4 .8" fill="none" stroke="#0F172A" stroke-width="1.35" stroke-linecap="round"/><circle cx="8.8" cy="18.8" r="2" fill="#0F172A"/><circle cx="15.4" cy="18.8" r="2" fill="#0F172A"/></svg> Waze</span>
                   <span class="sb-seg-sub">Live Traffic</span>
                 </button>
               </div>
@@ -975,6 +966,21 @@
     </div>
   </div>
 
+  <!-- Optional Heads-Up WhatsApp Prompt After "Moving to Next House" -->
+  <div id="post-depart-headsup-modal" class="modal-backdrop" onclick="closeOnBackdrop(event, 'post-depart-headsup-modal')">
+    <div class="modal-sheet" role="dialog" aria-modal="true" style="max-width: 420px;">
+      <div class="modal-header">
+        <h2 id="post-depart-headsup-title">🛷 Moving to Next House!</h2>
+        <button type="button" class="close-btn" onclick="closeModal('post-depart-headsup-modal')">✕</button>
+      </div>
+      <p id="post-depart-headsup-body" class="helper-text" style="font-size: 0.9rem; line-height: 1.45; margin-bottom: 14px;"></p>
+      <div class="modal-footer">
+        <button type="button" class="btn-full btn-secondary" onclick="closeModal('post-depart-headsup-modal')">Not Now</button>
+        <button type="button" id="btn-confirm-post-depart-headsup" class="btn-full btn-gold" onclick="confirmPostDepartHeadsUp()">📲 Yes, Send Heads-Up</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Format Help Modal -->
   <div id="format-help-modal" class="modal-backdrop" onclick="closeOnBackdrop(event, 'format-help-modal')">
     <div class="modal-sheet" role="dialog" aria-modal="true">
@@ -997,38 +1003,57 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
     </div>
   </div>
 
-  <!-- Clean User Settings Modal (Zero Backend Credentials Exposed) -->
+  <!-- Clean User Settings Modal (Matches Coordinator "My Device" 1-Tap Pill Design; Zero Backend Credentials) -->
   <div id="settings-modal" class="modal-backdrop" onclick="closeOnBackdrop(event, 'settings-modal')">
-    <div class="modal-sheet" role="dialog" aria-modal="true">
+    <div class="modal-sheet" role="dialog" aria-modal="true" style="max-width: 480px;">
       <div class="modal-header">
         <h2>⚙️ App Settings</h2>
         <button class="close-btn" onclick="closeModal('settings-modal')">✕ Close</button>
       </div>
 
-      <div class="form-row">
-        <div class="form-group">
-          <label for="cfg-nav-app">Primary Maps App</label>
-          <select id="cfg-nav-app">
-            <option value="google">Google Maps (Default)</option>
-            <option value="apple">Apple Maps</option>
-            <option value="waze">Waze</option>
-          </select>
+      <div class="admin-card">
+        <div class="admin-card-title"><span>📱 My Device Preferences</span></div>
+
+        <div class="sb-opt-group">
+          <div class="sb-opt-label">Primary Maps App</div>
+          <div class="sb-seg-grid" role="radiogroup" aria-label="Primary Maps App">
+            <button type="button" class="sb-seg-btn active" data-adm-nav="google" onclick="setAdminNavPref('google')">
+              <span class="sb-seg-main"><svg class="nav-brand-ico" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 2C8.13 2 5 5.13 5 9c0 1.74.64 3.33 1.7 4.56l5.3-4.56V2z"/><path fill="#4285F4" d="M12 2v7l5.3 4.56A6.96 6.96 0 0 0 19 9c0-3.87-3.13-7-7-7z"/><path fill="#FBBC04" d="M6.7 13.56C8.12 15.22 10.2 18.02 12 22V9l-5.3 4.56z"/><path fill="#34A853" d="M12 9v13c1.8-3.98 3.88-6.78 5.3-8.44L12 9z"/><circle cx="12" cy="9" r="2.7" fill="#FFFFFF"/></svg> Google</span>
+              <span class="sb-seg-sub">Default</span>
+            </button>
+            <button type="button" class="sb-seg-btn" data-adm-nav="apple" onclick="setAdminNavPref('apple')">
+              <span class="sb-seg-main"><svg class="nav-brand-ico" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="#F1F5F9"/><path d="M2 7a5 5 0 0 1 5-5h5v10H2V7z" fill="#4ADE80"/><path d="M12 2h5a5 5 0 0 1 5 5v5H12V2z" fill="#60A5FA"/><path d="M2 12h20v3.2H2z" fill="#FACC15"/><path d="M9.5 2h3v20h-3z" fill="#FFFFFF"/><circle cx="15.5" cy="15.5" r="5" fill="#2563EB" stroke="#FFFFFF" stroke-width="1.3"/><path d="M15.5 12.6l2.2 5.1-2.2-1.1-2.2 1.1z" fill="#FFFFFF"/></svg> Apple</span>
+              <span class="sb-seg-sub">iOS Maps</span>
+            </button>
+            <button type="button" class="sb-seg-btn" data-adm-nav="waze" onclick="setAdminNavPref('waze')">
+              <span class="sb-seg-main"><svg class="nav-brand-ico" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#33CCFF" stroke="#0F172A" stroke-width="1.4" stroke-linejoin="round" d="M12.6 4.2c4.4 0 7.7 3 7.7 6.9 0 3.7-2.8 6.5-6.9 6.8H8.6c-2.6 0-4.9-1.5-5.3-3.4-.1-.5.3-.9.8-.9 1.1 0 1.6-.6 1.6-1.8 0-4.3 2.9-7.6 6.9-7.6z"/><circle cx="11.2" cy="9.6" r="1.05" fill="#0F172A"/><circle cx="15.4" cy="9.6" r="1.05" fill="#0F172A"/><path d="M10.8 12.6c.8 1.2 2.4 1.6 4 .8" fill="none" stroke="#0F172A" stroke-width="1.35" stroke-linecap="round"/><circle cx="8.8" cy="18.8" r="2" fill="#0F172A"/><circle cx="15.4" cy="18.8" r="2" fill="#0F172A"/></svg> Waze</span>
+              <span class="sb-seg-sub">Live Traffic</span>
+            </button>
+          </div>
         </div>
-        <div class="form-group">
-          <label for="cfg-wakelock">Screen Wake Lock</label>
-          <select id="cfg-wakelock">
-            <option value="on">Auto Keep Awake (Recommended)</option>
-            <option value="off">Off</option>
-          </select>
+
+        <div class="sb-opt-group" style="margin-bottom: 2px;">
+          <div class="sb-opt-label">Screen Wake Lock</div>
+          <div class="sb-seg-grid sb-seg-2col" role="radiogroup" aria-label="Screen Wake Lock">
+            <button type="button" class="sb-seg-btn active" data-adm-wake="on" onclick="setAdminWakePref('on')">
+              <span class="sb-seg-main">☀️ Keep Awake</span>
+              <span class="sb-seg-sub">Recommended</span>
+            </button>
+            <button type="button" class="sb-seg-btn" data-adm-wake="off" onclick="setAdminWakePref('off')">
+              <span class="sb-seg-main">🌙 Off</span>
+              <span class="sb-seg-sub">Normal sleep</span>
+            </button>
+          </div>
         </div>
+        <div class="helper-text" style="margin-top: 6px;">Changes save instantly on this device.</div>
       </div>
 
-      <div class="modal-footer">
-        <button class="btn-full btn-danger" onclick="lockCurrentWard()">🔒 Lock Ward</button>
-        <button class="btn-full btn-save" onclick="saveUserSettings()">Save Settings</button>
-      </div>
-      <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-subtle); text-align: center;">
-        <button class="btn-full btn-secondary" style="width: 100%;" onclick="closeModal('settings-modal'); openCoordinatorUnlockModal(true);">🔐 Coordinator? Unlock Admin Settings</button>
+      <div class="admin-card" style="margin-bottom: 0;">
+        <div class="admin-card-title"><span>🔒 Ward &amp; Coordinator</span></div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn-full btn-secondary" onclick="closeModal('settings-modal'); openCoordinatorUnlockModal(true);">🔐 Unlock Coordinator</button>
+          <button type="button" class="btn-full btn-danger" onclick="lockCurrentWard()">🔒 Lock Ward</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1168,15 +1193,15 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
         <div class="sb-seg-grid" role="radiogroup" aria-label="Language or Script">
           <button type="button" class="sb-seg-btn active" data-sb-lang="both-sep" onclick="setSongbookPrintLang('both-sep')">
             <span class="sb-seg-main">🌐 Both</span>
-            <span class="sb-seg-sub">ML + EN</span>
+            <span class="sb-seg-sub" id="sb-lang-both-sub">ML + EN</span>
           </button>
           <button type="button" class="sb-seg-btn" data-sb-lang="ml" onclick="setSongbookPrintLang('ml')">
             <span class="sb-seg-main">മലയാളം</span>
-            <span class="sb-seg-sub">Malayalam</span>
+            <span class="sb-seg-sub" id="sb-lang-ml-sub">Malayalam</span>
           </button>
           <button type="button" class="sb-seg-btn" data-sb-lang="en" onclick="setSongbookPrintLang('en')">
             <span class="sb-seg-main">English</span>
-            <span class="sb-seg-sub">Manglish</span>
+            <span class="sb-seg-sub" id="sb-lang-en-sub">Manglish</span>
           </button>
         </div>
       </div>
@@ -1210,10 +1235,10 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./supabase-config.js?v=83" charset="UTF-8"></script>
-  <script src="./optimizer.js?v=83" charset="UTF-8"></script>
-  <script src="./songbook.js?v=83" charset="UTF-8"></script>
-  <script src="./manglish.js?v=83" charset="UTF-8"></script>
-  <script src="./app.js?v=83" charset="UTF-8"></script>
+  <script src="./supabase-config.js?v=84" charset="UTF-8"></script>
+  <script src="./optimizer.js?v=84" charset="UTF-8"></script>
+  <script src="./songbook.js?v=84" charset="UTF-8"></script>
+  <script src="./manglish.js?v=84" charset="UTF-8"></script>
+  <script src="./app.js?v=84" charset="UTF-8"></script>
 </body>
 </html>
