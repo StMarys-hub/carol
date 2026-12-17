@@ -1201,7 +1201,7 @@ html.light-theme .santa-note-2 {
   display: inline-flex;
   align-items: center;
   will-change: left, transform;
-  animation: santaMoveAcross 7.5s linear infinite;
+  animation: santaMoveAcross 10.5s linear infinite;
 }
 @keyframes santaMoveAcross {
   0% { left: -96px; transform: translateY(0.5px); }
@@ -1261,6 +1261,16 @@ html.light-theme .wx-badge {
   will-change: transform;
 }
 .wx-cloud.d2 { animation-duration: 18s; animation-delay: -5s; }
+html.light-theme .wx-snow-layer {
+  fill: #0284C7;
+}
+html.light-theme .wx-rain-layer {
+  stroke: #0284C7;
+}
+html.light-theme .wx-cloud-layer {
+  fill: #475569;
+  opacity: 0.32;
+}
 @keyframes wxCloudDrift {
   0% { transform: translateX(-6px); }
   100% { transform: translateX(12px); }
@@ -2135,6 +2145,106 @@ body.sb-modal-open {
 }
 html.light-theme .songbook-chrome {
   background: #FFFFFF;
+}
+
+/* Independent Songbook Light / Dark Theme Overrides (Decoupled from Main App Theme) */
+#songbook-modal.sb-theme-dark {
+  --bg-surface: #071A14;
+  --bg-surface-elevated: #0D2920;
+  --bg-input: #061510;
+  --text-primary: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --border-subtle: rgba(148, 163, 184, 0.20);
+  --border-strong: rgba(203, 213, 225, 0.34);
+  --accent-gold: #F5C542;
+  --accent-gold-bg: rgba(245, 197, 66, 0.14);
+  --sb-bg: #0B1514;
+  --sb-ink: #EBE3D2;
+  --sb-ink-chorus: #F6ECD7;
+  --sb-ink-muted: #9BB0A9;
+  --sb-chorus-bg: rgba(245, 197, 66, 0.075);
+  --sb-chorus-rail: #D9A441;
+  --sb-repeat-bg: rgba(245, 197, 66, 0.16);
+  --sb-repeat-ink: #FDE68A;
+}
+#songbook-modal.sb-theme-dark .sb-sheet {
+  background: #0B1514;
+  color: #F8FAFC;
+}
+#songbook-modal.sb-theme-dark .songbook-chrome {
+  background: #091F1B;
+}
+#songbook-modal.sb-theme-dark .karaoke-bar {
+  background: #0D222D;
+}
+#songbook-modal.sb-theme-dark #btn-song-search {
+  border-color: #38BDF8;
+  color: #7DD3FC;
+  background: rgba(56, 189, 248, 0.12);
+}
+#songbook-modal.sb-theme-dark .sb-manglish-banner {
+  background: rgba(217, 164, 65, 0.10);
+  border-color: rgba(217, 164, 65, 0.35);
+}
+#songbook-modal.sb-theme-dark .sb-manglish-banner-label {
+  color: #F5C542;
+}
+
+#songbook-modal.sb-theme-light {
+  --bg-surface: #FFFFFF;
+  --bg-surface-elevated: #F1F5F9;
+  --bg-input: #FFFFFF;
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #64748B;
+  --border-subtle: rgba(15, 23, 42, 0.14);
+  --border-strong: rgba(15, 23, 42, 0.24);
+  --accent-gold: #B45309;
+  --accent-gold-bg: rgba(180, 83, 9, 0.10);
+  --sb-bg: #FAF6EE;
+  --sb-ink: #1C2420;
+  --sb-ink-chorus: #141C18;
+  --sb-ink-muted: #596660;
+  --sb-chorus-bg: rgba(180, 83, 9, 0.065);
+  --sb-chorus-rail: #B45309;
+  --sb-repeat-bg: rgba(180, 83, 9, 0.12);
+  --sb-repeat-ink: #92400E;
+}
+#songbook-modal.sb-theme-light .sb-sheet {
+  background: #FAF6EE;
+  color: #0F172A;
+}
+#songbook-modal.sb-theme-light .songbook-chrome {
+  background: #FFFFFF;
+}
+#songbook-modal.sb-theme-light .karaoke-bar {
+  background: #F1F5F9;
+}
+#songbook-modal.sb-theme-light #btn-song-search {
+  border-color: #0284C7;
+  color: #0369A1;
+  background: rgba(2, 132, 199, 0.09);
+}
+#songbook-modal.sb-theme-light #btn-manglish-song.manglish-active {
+  border-color: #B45309;
+  color: #FFFFFF;
+  background: #B45309;
+}
+#songbook-modal.sb-theme-light .sb-manglish-banner {
+  background: rgba(180, 83, 9, 0.08);
+  border-color: rgba(180, 83, 9, 0.30);
+}
+#songbook-modal.sb-theme-light .sb-manglish-banner-label {
+  color: #92400E;
+}
+#songbook-modal.sb-theme-light .mini-btn.gold {
+  color: #92400E;
+  border-color: #B45309;
+}
+#songbook-modal.sb-theme-light .mini-btn.mint {
+  color: #065F46;
+  border-color: #047857;
 }
 .songbook-chrome .modal-header {
   position: static;
@@ -4831,6 +4941,17 @@ html.light-theme .sb-select-item.checked {
 }
 .map-santa-bob {
   animation: mapSantaBob 2.6s ease-in-out infinite;
+}
+.map-active-link-flow {
+  animation: mapLinkFlow 3.2s linear infinite;
+  pointer-events: none;
+}
+@keyframes mapLinkFlow {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-active-link-flow { animation: none !important; }
 }
 @keyframes santaWave {
   0%, 100% { transform: translateY(0) rotate(-3deg); }

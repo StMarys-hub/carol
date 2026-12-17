@@ -10,9 +10,18 @@
 
 window.CarolSongbook = (function () {
   const FONT_SCALE_KEY = "carol_sb_font_scale";
+  const SB_THEME_KEY = "carol_sb_theme";
   const DEFAULT_FONT_SCALE = 1.10;
   const MIN_FONT_SCALE = 0.85;
   const MAX_FONT_SCALE = 1.75;
+
+  function loadSavedSbTheme() {
+    try {
+      const v = localStorage.getItem(SB_THEME_KEY);
+      if (v === "light" || v === "dark") return v;
+    } catch (e) {}
+    return ""; // "" = follow main app theme until user picks a dedicated Songbook mode
+  }
 
   function loadSavedFontScale() {
     try {
@@ -26,6 +35,7 @@ window.CarolSongbook = (function () {
 
   let activeIdx = 0;
   let fontScale = loadSavedFontScale();
+  let sbThemePref = loadSavedSbTheme();
   let searchQuery = "";
   let searchColorFilter = "";
   let searchOpen = false;
@@ -295,7 +305,43 @@ window.CarolSongbook = (function () {
     });
   }
 
+  function getEffectiveSbTheme() {
+    if (sbThemePref === "light" || sbThemePref === "dark") return sbThemePref;
+    return document.documentElement && document.documentElement.classList && document.documentElement.classList.contains("light-theme")
+      ? "light"
+      : "dark";
+  }
+
+  function applySongbookTheme() {
+    const modal = document.getElementById("songbook-modal");
+    const btn = document.getElementById("btn-sb-theme");
+    const eff = getEffectiveSbTheme();
+    if (modal) {
+      modal.classList.toggle("sb-theme-light", eff === "light");
+      modal.classList.toggle("sb-theme-dark", eff === "dark");
+    }
+    if (btn) {
+      btn.textContent = eff === "light" ? "🌙" : "☀️";
+      const lbl = eff === "light" ? "Switch Songbook to Night Reader" : "Switch Songbook to Warm Paper Light";
+      btn.title = lbl;
+      btn.setAttribute("aria-label", lbl);
+    }
+  }
+
+  function toggleTheme() {
+    const next = getEffectiveSbTheme() === "light" ? "dark" : "light";
+    sbThemePref = next;
+    try {
+      localStorage.setItem(SB_THEME_KEY, next);
+    } catch (e) {}
+    applySongbookTheme();
+    if (window.showToast) {
+      window.showToast(next === "light" ? "☀️ Songbook: Warm Paper Light" : "🌙 Songbook: Night Reader");
+    }
+  }
+
   function onModalOpen() {
+    applySongbookTheme();
     bindImmersiveListenersOnce();
     exitImmersive(true);
     requestAnimationFrame(() => {
@@ -1144,6 +1190,7 @@ window.CarolSongbook = (function () {
     if (!hasMlCurrent) manglishViewMode = false;
 
     if (boxEl) {
+      applySongbookTheme();
       renderLyricsReader(boxEl, current, activeIdx, list);
     }
 
@@ -1329,6 +1376,8 @@ window.CarolSongbook = (function () {
     select,
     adjustFont,
     resetFont,
+    toggleTheme,
+    applySongbookTheme,
     toggleSearch,
     setSearch,
     setColorFilter,

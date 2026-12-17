@@ -25,7 +25,7 @@
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=86" />
+  <link rel="stylesheet" href="./styles.css?v=87" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -165,9 +165,9 @@
           <button id="btn-header-songbook" class="icon-btn" onclick="openSongbookModal()" title="Carol Songbook" aria-label="Carol Songbook"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3" fill="currentColor"/><circle cx="18" cy="16" r="3" fill="currentColor"/></svg></button>
           <button id="btn-theme" class="icon-btn" onclick="toggleTheme()" title="Night / Snow Theme" aria-label="Toggle Theme">🌙</button>
           <button id="btn-large-print" class="icon-btn" onclick="toggleLargePrint()" title="Large Print" aria-label="Large Print">Aa+</button>
-          <button class="icon-btn" onclick="openQuickHelpModal()" title="Quick Help" aria-label="Quick Help">?</button>
           <button id="btn-admin-open" class="icon-btn" onclick="toggleCoordinatorLock()" title="Unlock Coordinator Mode" aria-label="Toggle Coordinator Lock">🔒</button>
           <button class="icon-btn" onclick="openSettingsModal()" title="Settings &amp; Configuration" aria-label="Settings and Configuration">⚙️</button>
+          <button class="icon-btn" onclick="openQuickHelpModal()" title="Quick Help" aria-label="Quick Help">?</button>
         </div>
       </div>
 
@@ -398,6 +398,7 @@
         <div class="modal-header">
           <h2>🎵 Carol Songbook</h2>
           <div style="display: flex; align-items: center; gap: 6px;">
+            <button type="button" id="btn-sb-theme" class="icon-btn" onclick="CarolSongbook.toggleTheme()" title="Songbook Light / Dark Mode" aria-label="Toggle Songbook Light or Dark Mode">☀️</button>
             <button type="button" class="icon-btn" onclick="openSongbookHelpModal()" title="Songbook Help" aria-label="Songbook Help">?</button>
             <button class="close-btn" onclick="closeSongbookModal()">✕ Close</button>
           </div>
@@ -405,18 +406,18 @@
 
         <div class="song-toolbar">
           <div class="song-font-btns">
-            <button class="icon-btn" onclick="CarolSongbook.adjustFont(-0.10)" title="Smaller text">A-</button>
-            <button class="icon-btn" onclick="CarolSongbook.adjustFont(0.10)" title="Larger text">A+</button>
-            <button class="icon-btn" onclick="openSongbookPrintModal()" title="Print Songbook" aria-label="Print Songbook">🖨️</button>
             <button type="button" id="btn-song-search" class="icon-btn" onclick="CarolSongbook.toggleSearch()" title="Search songs by #, title, or lyrics" aria-label="Search songs" aria-expanded="false">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
             </button>
+            <button class="icon-btn" onclick="CarolSongbook.adjustFont(-0.10)" title="Smaller text">A-</button>
+            <button class="icon-btn" onclick="CarolSongbook.adjustFont(0.10)" title="Larger text">A+</button>
+            <button type="button" id="btn-manglish-song" class="icon-btn btn-manglish-toolbar" onclick="CarolSongbook.toggleManglishView()" title="View Manglish lyrics in full-screen read mode" aria-label="View Manglish lyrics in full-screen read mode" aria-pressed="false" style="display: none;">അ→Aa Manglish</button>
           </div>
           <div class="song-font-btns">
-            <button type="button" id="btn-manglish-song" class="icon-btn btn-manglish-toolbar" onclick="CarolSongbook.toggleManglishView()" title="View Manglish lyrics in full-screen read mode" aria-label="View Manglish lyrics in full-screen read mode" aria-pressed="false" style="display: none;">അ→Aa Manglish</button>
+            <button class="icon-btn" onclick="toggleAddSongPanel()">+ Add</button>
             <button id="btn-edit-song" class="icon-btn" onclick="openEditCurrentSong()" title="Edit Song / Audio URL" style="display: none;">✏️ Edit</button>
+            <button class="icon-btn" onclick="openSongbookPrintModal()" title="Print Songbook" aria-label="Print Songbook">🖨️</button>
             <button id="btn-delete-song" class="icon-btn" onclick="deleteCurrentSong()" title="Delete Song" aria-label="Delete Song" style="display: none; color: var(--accent-crimson-soft); border-color: var(--accent-crimson);">🗑️</button>
-            <button class="icon-btn" onclick="toggleAddSongPanel()">+ Add Song</button>
           </div>
         </div>
 
@@ -1239,10 +1240,10 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./supabase-config.js?v=86" charset="UTF-8"></script>
-  <script src="./optimizer.js?v=86" charset="UTF-8"></script>
-  <script src="./songbook.js?v=86" charset="UTF-8"></script>
-  <script src="./manglish.js?v=86" charset="UTF-8"></script>
-  <script src="./app.js?v=86" charset="UTF-8"></script>
+  <script src="./supabase-config.js?v=87" charset="UTF-8"></script>
+  <script src="./optimizer.js?v=87" charset="UTF-8"></script>
+  <script src="./songbook.js?v=87" charset="UTF-8"></script>
+  <script src="./manglish.js?v=87" charset="UTF-8"></script>
+  <script src="./app.js?v=87" charset="UTF-8"></script>
 </body>
 </html>

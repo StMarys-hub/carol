@@ -1871,7 +1871,8 @@ function calculateSchedule(dayObj, houses, options = {}) {
   }
 
   let staticCursor = timeStrToMinutes(dayObj ? dayObj.start_time : "14:00");
-  let staticFinalArrivalMins = staticCursor;
+  let staticCurrentArrivalMins = staticCursor;
+  let staticCurrentDepartureMins = staticCursor;
   let cursor = staticCursor;
   const nowMins = msToDayRelativeMins(nowMs, nowMs);
   let totalTravelMins = 0;
@@ -1904,8 +1905,9 @@ function calculateSchedule(dayObj, houses, options = {}) {
     const staticArrivalMins = staticCursor;
     const staticDepartureMins = staticArrivalMins + duration;
     staticCursor = staticDepartureMins;
-    if (index === houses.length - 1) {
-      staticFinalArrivalMins = staticArrivalMins;
+    if (index === currentIdx) {
+      staticCurrentArrivalMins = staticArrivalMins;
+      staticCurrentDepartureMins = staticDepartureMins;
     }
 
     let arrivalMins = staticArrivalMins;
@@ -1913,8 +1915,14 @@ function calculateSchedule(dayObj, houses, options = {}) {
 
     if (isLiveAnchored) {
       if (index < currentIdx) {
-        arrivalMins = staticArrivalMins;
-        departureMins = staticDepartureMins;
+        const doneMs = h.visited ? parseIsoMs(h.checked_in_at) : 0;
+        if (doneMs && isLiveAnchorFresh(doneMs, nowMs)) {
+          departureMins = msToDayRelativeMins(doneMs, nowMs);
+          arrivalMins = departureMins - duration;
+        } else {
+          arrivalMins = staticArrivalMins;
+          departureMins = staticDepartureMins;
+        }
       } else if (index === currentIdx) {
         if (liveStatus === "at_home") {
           arrivalMins = msToDayRelativeMins(anchorMs, nowMs);
@@ -1961,9 +1969,12 @@ function calculateSchedule(dayObj, houses, options = {}) {
     };
   });
 
+  // Measure behind/ahead strictly against scheduled start time at the active stop (immune to skipped stops!)
   const scheduleDeltaMins =
-    isLiveAnchored && computed.length
-      ? computed[computed.length - 1].arrivalMins - staticFinalArrivalMins
+    isLiveAnchored && currentIdx >= 0 && computed[currentIdx]
+      ? liveStatus === "at_home"
+        ? computed[currentIdx].departureMins - staticCurrentDepartureMins
+        : computed[currentIdx].arrivalMins - staticCurrentArrivalMins
       : 0;
 
   return {
@@ -2264,7 +2275,7 @@ function rerenderRouteMapOnly() {
 }
 
 function zoomRouteMap(delta) {
-  mapZoom = Math.max(1, Math.min(5, Number((mapZoom + delta).toFixed(2))));
+  mapZoom = Math.max(1, Math.min(6.5, Number((mapZoom + delta).toFixed(2))));
   rerenderRouteMapOnly();
 }
 
@@ -2565,8 +2576,11 @@ function renderDancingSantaSceneSvg() {
 
 const WEATHER_CACHE_KEY = "carol_wx_v1";
 const WEATHER_TTL_MS = 30 * 60 * 1000;
+const WEATHER_FAIL_BACKOFF_MS = 5 * 60 * 1000;
 let currentWeatherState = null;
+let currentWeatherCoordKey = "";
 let weatherFetchInFlight = false;
+let weatherNextAttemptMs = 0;
 
 function mapWmoToWeather(code, isDay) {
   const c = Number(code);
@@ -2593,26 +2607,42 @@ function maybeLoadWardWeather(computed) {
   const lng = validPt ? Number(validPt.lng.toFixed(2)) : -80.78;
   const coordKey = `${lat},${lng}`;
 
+  if (currentWeatherCoordKey && currentWeatherCoordKey !== coordKey) {
+    currentWeatherState = null;
+    currentWeatherCoordKey = coordKey;
+  }
+
   try {
     const raw = localStorage.getItem(WEATHER_CACHE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && parsed.key === coordKey && parsed.ts && Date.now() - parsed.ts < WEATHER_TTL_MS && parsed.weather) {
         currentWeatherState = parsed.weather;
+        currentWeatherCoordKey = coordKey;
         return;
       }
     }
   } catch (e) {}
 
-  if (weatherFetchInFlight || (typeof navigator !== "undefined" && navigator.onLine === false)) return;
+  if (
+    weatherFetchInFlight ||
+    Date.now() < weatherNextAttemptMs ||
+    (typeof navigator !== "undefined" && navigator.onLine === false)
+  ) {
+    return;
+  }
   weatherFetchInFlight = true;
+  currentWeatherCoordKey = coordKey;
   setTimeout(async () => {
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     const tid = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
     try {
       const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=weather_code,is_day&timezone=auto`;
       const resp = await fetch(url, { signal: ctrl ? ctrl.signal : undefined });
-      if (!resp.ok) return;
+      if (!resp.ok) {
+        weatherNextAttemptMs = Date.now() + WEATHER_FAIL_BACKOFF_MS;
+        return;
+      }
       const data = await resp.json();
       if (data && data.current && typeof data.current.weather_code === "number") {
         const wx = mapWmoToWeather(data.current.weather_code, data.current.is_day);
@@ -2626,7 +2656,8 @@ function maybeLoadWardWeather(computed) {
         }
       }
     } catch (e) {
-      // Silent fallback to default starlight sky
+      // Silent fallback to default starlight sky + 5m retry backoff so poor signal never spams requests
+      weatherNextAttemptMs = Date.now() + WEATHER_FAIL_BACKOFF_MS;
     } finally {
       if (tid) clearTimeout(tid);
       weatherFetchInFlight = false;
@@ -2664,7 +2695,7 @@ function renderMovingWeatherOverlaySvg(weather) {
   }
   if (kind === "cloudy") {
     return `
-      <g fill="#CBD5E1" opacity="0.34">
+      <g class="wx-cloud-layer" fill="#CBD5E1" opacity="0.34">
         <g class="wx-cloud">
           <ellipse cx="64" cy="12" rx="16" ry="5.5" />
           <ellipse cx="74" cy="10" rx="11" ry="4.5" />
@@ -2765,6 +2796,8 @@ function renderOfflineRouteSvg(computed, nextIndex, printOpts = null, liveStatus
   const isPrint = !!printOpts;
   if (!isPrint) lastMapRenderArgs = { computed, nextIndex, liveStatus };
   const zoomVal = isPrint ? 1 : mapZoom;
+  // After 4 '+' taps (1.0 + 4*0.45 = 2.80), smoothly scale up stop numbers, pins & family names with zoom
+  const uiScale = !isPrint && zoomVal > 2.8 ? Math.min(1.85, 1 + (zoomVal - 2.8) * 0.28) : 1;
   const panXVal = isPrint ? 0 : mapPanX;
   const panYVal = isPrint ? 0 : mapPanY;
   const showLabelsVal = isPrint ? true : mapShowLabels;
@@ -2997,8 +3030,8 @@ function renderOfflineRouteSvg(computed, nextIndex, printOpts = null, liveStatus
       const my = (p1.y + p2.y) / 2;
       if (mx > 20 && mx < W - 18 && my > 16 && my < H - 14) {
         const badgeText = isWalk ? "🚶" : `${legMiles < 10 ? legMiles.toFixed(1) : Math.round(legMiles)} mi`;
-        const bw = isWalk ? 18 : Math.max(30, badgeText.length * 4.8 + 9);
-        const bh = 13;
+        const bw = (isWalk ? 18 : Math.max(30, badgeText.length * 4.8 + 9)) * uiScale;
+        const bh = 13 * uiScale;
         const box = { x1: mx - bw / 2, y1: my - bh / 2, x2: mx + bw / 2, y2: my + bh / 2 };
 
         let collides = ctrlAvoidBoxes.some((cb) => boxesOverlap(box, cb));
@@ -3029,8 +3062,8 @@ function renderOfflineRouteSvg(computed, nextIndex, printOpts = null, liveStatus
             : (isLongLeg ? "#FDE68A" : "#E2E8F0");
           legBadgesSvg += `
             <g style="pointer-events:none;">
-              <rect x="${box.x1.toFixed(1)}" y="${box.y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh}" rx="6.5" fill="${bgFill}" stroke="${stroke}" stroke-width="1" />
-              <text x="${mx.toFixed(1)}" y="${(my + 2.7).toFixed(1)}" text-anchor="middle" fill="${txtFill}" font-size="7.6" font-weight="800" font-family="sans-serif">${badgeText}</text>
+              <rect x="${box.x1.toFixed(1)}" y="${box.y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="${(6.5 * uiScale).toFixed(1)}" fill="${bgFill}" stroke="${stroke}" stroke-width="1" />
+              <text x="${mx.toFixed(1)}" y="${(my + 2.7 * uiScale).toFixed(1)}" text-anchor="middle" fill="${txtFill}" font-size="${(7.6 * uiScale).toFixed(1)}" font-weight="800" font-family="sans-serif">${badgeText}</text>
             </g>
           `;
         }
@@ -3065,9 +3098,9 @@ function renderOfflineRouteSvg(computed, nextIndex, printOpts = null, liveStatus
         ${
           isCur && !isPrint && !santaOnLink
             ? renderMapSantaNodeSvg(p.x, p.y)
-            : `${isCur ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="15.5" fill="rgba(245,158,11,0.3)" />` : ""}
-               <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isCur ? 11.2 : 9.6}" fill="${fill}" stroke="${stroke}" stroke-width="2" />
-               <text x="${p.x.toFixed(1)}" y="${(p.y + 3.4).toFixed(1)}" text-anchor="middle" fill="${isCur ? "#000" : "#FFF"}" font-size="9.5" font-weight="900" font-family="sans-serif">${idx + 1}</text>`
+            : `${isCur ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(15.5 * uiScale).toFixed(1)}" fill="rgba(245,158,11,0.3)" />` : ""}
+               <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${((isCur ? 11.2 : 9.6) * uiScale).toFixed(1)}" fill="${fill}" stroke="${stroke}" stroke-width="${(2 * Math.min(1.25, uiScale)).toFixed(1)}" />
+               <text x="${p.x.toFixed(1)}" y="${(p.y + 3.4 * uiScale).toFixed(1)}" text-anchor="middle" fill="${isCur ? "#000" : "#FFF"}" font-size="${(9.5 * uiScale).toFixed(1)}" font-weight="900" font-family="sans-serif">${idx + 1}</text>`
         }
       </g>
     `;
@@ -3075,19 +3108,19 @@ function renderOfflineRouteSvg(computed, nextIndex, printOpts = null, liveStatus
     // Smart 8-Position Collision-Avoiding Label Placement
     if (showLabelsVal && p.x > -30 && p.x < W + 30 && p.y > -20 && p.y < H + 20) {
       const shortLabel = (s.family_name || "").replace(/\s+and\s+/i, " & ").trim();
-      const lw = Math.min(130, Math.max(36, shortLabel.length * 5.2 + 8));
-      const lh = 14;
-      const rOff = 14;
+      const lw = Math.min(130 * uiScale, Math.max(36 * uiScale, shortLabel.length * 5.2 * uiScale + 8 * uiScale));
+      const lh = 14 * uiScale;
+      const rOff = 14 * uiScale;
 
       const candidates = [
-        { tx: p.x + rOff, ty: p.y + 3, anchor: "start", x1: p.x + rOff - 2, y1: p.y - 7 },            // Right
-        { tx: p.x - rOff, ty: p.y + 3, anchor: "end", x1: p.x - rOff - lw + 2, y1: p.y - 7 },         // Left
-        { tx: p.x, ty: p.y - rOff - 2, anchor: "middle", x1: p.x - lw / 2, y1: p.y - rOff - lh },     // Top
-        { tx: p.x, ty: p.y + rOff + 9, anchor: "middle", x1: p.x - lw / 2, y1: p.y + rOff - 1 },      // Bottom
-        { tx: p.x + rOff, ty: p.y - 11, anchor: "start", x1: p.x + rOff - 2, y1: p.y - 21 },          // Top-Right
-        { tx: p.x + rOff, ty: p.y + 17, anchor: "start", x1: p.x + rOff - 2, y1: p.y + 7 },           // Bottom-Right
-        { tx: p.x - rOff, ty: p.y - 11, anchor: "end", x1: p.x - rOff - lw + 2, y1: p.y - 21 },       // Top-Left
-        { tx: p.x - rOff, ty: p.y + 17, anchor: "end", x1: p.x - rOff - lw + 2, y1: p.y + 7 }         // Bottom-Left
+        { tx: p.x + rOff, ty: p.y + 3 * uiScale, anchor: "start", x1: p.x + rOff - 2 * uiScale, y1: p.y - 7 * uiScale },
+        { tx: p.x - rOff, ty: p.y + 3 * uiScale, anchor: "end", x1: p.x - rOff - lw + 2 * uiScale, y1: p.y - 7 * uiScale },
+        { tx: p.x, ty: p.y - rOff - 2 * uiScale, anchor: "middle", x1: p.x - lw / 2, y1: p.y - rOff - lh },
+        { tx: p.x, ty: p.y + rOff + 9 * uiScale, anchor: "middle", x1: p.x - lw / 2, y1: p.y + rOff - 1 * uiScale },
+        { tx: p.x + rOff, ty: p.y - 11 * uiScale, anchor: "start", x1: p.x + rOff - 2 * uiScale, y1: p.y - 21 * uiScale },
+        { tx: p.x + rOff, ty: p.y + 17 * uiScale, anchor: "start", x1: p.x + rOff - 2 * uiScale, y1: p.y + 7 * uiScale },
+        { tx: p.x - rOff, ty: p.y - 11 * uiScale, anchor: "end", x1: p.x - rOff - lw + 2 * uiScale, y1: p.y - 21 * uiScale },
+        { tx: p.x - rOff, ty: p.y + 17 * uiScale, anchor: "end", x1: p.x - rOff - lw + 2 * uiScale, y1: p.y + 7 * uiScale }
       ];
 
       let bestCand = candidates[0];
@@ -3107,7 +3140,7 @@ function renderOfflineRouteSvg(computed, nextIndex, printOpts = null, liveStatus
         }
         // Heavy penalty for overlapping any active pin circle
         for (const op of valid) {
-          const pinBox = { x1: op.x - 11, y1: op.y - 11, x2: op.x + 11, y2: op.y + 11 };
+          const pinBox = { x1: op.x - 11 * uiScale, y1: op.y - 11 * uiScale, x2: op.x + 11 * uiScale, y2: op.y + 11 * uiScale };
           if (boxesOverlap(box, pinBox)) score += 80;
         }
 
@@ -3123,8 +3156,8 @@ function renderOfflineRouteSvg(computed, nextIndex, printOpts = null, liveStatus
       const txtCol = isLight ? "#0F172A" : "#F8FAFC";
       labelsSvg += `
         <g style="pointer-events:none;">
-          <rect x="${bestCand.box.x1.toFixed(1)}" y="${bestCand.box.y1.toFixed(1)}" width="${lw.toFixed(1)}" height="${lh}" rx="4" fill="${pillBg}" stroke="${pillBorder}" stroke-width="0.8" />
-          <text x="${bestCand.tx.toFixed(1)}" y="${bestCand.ty.toFixed(1)}" text-anchor="${bestCand.anchor}" fill="${txtCol}" font-size="8.4" font-weight="800" font-family="sans-serif">${escapeHtml(shortLabel)}</text>
+          <rect x="${bestCand.box.x1.toFixed(1)}" y="${bestCand.box.y1.toFixed(1)}" width="${lw.toFixed(1)}" height="${lh.toFixed(1)}" rx="${(4 * uiScale).toFixed(1)}" fill="${pillBg}" stroke="${pillBorder}" stroke-width="0.8" />
+          <text x="${bestCand.tx.toFixed(1)}" y="${bestCand.ty.toFixed(1)}" text-anchor="${bestCand.anchor}" fill="${txtCol}" font-size="${(8.4 * uiScale).toFixed(1)}" font-weight="800" font-family="sans-serif">${escapeHtml(shortLabel)}</text>
         </g>
       `;
     }
@@ -3150,15 +3183,59 @@ function renderOfflineRouteSvg(computed, nextIndex, printOpts = null, liveStatus
   if (santaOnLink) {
     const pPrev = projected[nextIndex - 1];
     const pNext = projected[nextIndex];
+    const dx = pNext.x - pPrev.x;
+    const dy = pNext.y - pPrev.y;
+    const segLen = Math.hypot(dx, dy);
     const sx = (pPrev.x + pNext.x) / 2;
     const sy = (pPrev.y + pNext.y) / 2;
     const destStop = computed[nextIndex];
-    movingSantaSvg = `
-      <g class="map-santa-on-link" style="cursor:pointer;" onclick="selectMapPin('${destStop.id}')">
-        <title>🛷 Santa is moving to #${nextIndex + 1} ${escapeHtml(destStop.family_name)}</title>
-        ${renderMapSantaNodeSvg(sx, sy, false)}
-      </g>
-    `;
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (!reduceMotion && segLen >= 26) {
+      const ux = dx / (segLen || 1);
+      const uy = dy / (segLen || 1);
+      // Perpendicular unit vector for subtle side-by-side carolers trailing behind Santa
+      const px = -uy;
+      const py = ux;
+      const x1 = (pPrev.x + dx * 0.20).toFixed(1);
+      const y1 = (pPrev.y + dy * 0.20).toFixed(1);
+      const x2 = (pPrev.x + dx * 0.80).toFixed(1);
+      const y2 = (pPrev.y + dy * 0.80).toFixed(1);
+      const activeFlowLine = `<line class="map-active-link-flow" x1="${pPrev.x.toFixed(1)}" y1="${pPrev.y.toFixed(1)}" x2="${pNext.x.toFixed(1)}" y2="${pNext.y.toFixed(1)}" stroke="#F5C542" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="5 7" />`;
+      // Compact Carol Team trailing right behind Santa along (-ux, -uy)
+      const carolTeamSvg =
+        segLen >= 34
+          ? `
+            <g class="map-carol-team">
+              <circle cx="${(-ux * 12 + px * 3.5).toFixed(1)}" cy="${(-uy * 12 + py * 3.5).toFixed(1)}" r="3.4" fill="#10B981" stroke="#FEF3C7" stroke-width="1.1" />
+              <circle cx="${(-ux * 15 - px * 3.2).toFixed(1)}" cy="${(-uy * 15 - py * 3.2).toFixed(1)}" r="3.1" fill="#F59E0B" stroke="#FEF3C7" stroke-width="1.0" />
+              <text x="${(-ux * 11).toFixed(1)}" y="${(-uy * 11 - 6.5).toFixed(1)}" text-anchor="middle" fill="#FDE68A" font-size="8.5" font-weight="900">♪</text>
+            </g>
+          `
+          : "";
+      movingSantaSvg = `
+        ${activeFlowLine}
+        <g class="map-santa-on-link" style="cursor:pointer;" onclick="selectMapPin('${destStop.id}')">
+          <title>🛷 Santa &amp; Carol Team moving to #${nextIndex + 1} ${escapeHtml(destStop.family_name)}</title>
+          <g transform="translate(${x1}, ${y1})">
+            <animateTransform attributeName="transform" type="translate" from="${x1} ${y1}" to="${x2} ${y2}" dur="9.6s" repeatCount="indefinite" />
+            <animate attributeName="opacity" values="0.25;1;1;0.25" keyTimes="0;0.10;0.90;1" dur="9.6s" repeatCount="indefinite" />
+            ${carolTeamSvg}
+            ${renderMapSantaNodeSvg(0, 0, false)}
+          </g>
+        </g>
+      `;
+    } else {
+      movingSantaSvg = `
+        <g class="map-santa-on-link" style="cursor:pointer;" onclick="selectMapPin('${destStop.id}')">
+          <title>🛷 Santa is moving to #${nextIndex + 1} ${escapeHtml(destStop.family_name)}</title>
+          ${renderMapSantaNodeSvg(sx, sy, false)}
+        </g>
+      `;
+    }
   }
 
   const pinsLayer = isPrint ? `<g>${activePinsSvg}</g>` : `<g filter="url(#pinShadow)">${activePinsSvg}${movingSantaSvg}</g>`;
@@ -4255,6 +4332,7 @@ async function shiftScheduleToNow() {
   const nowMins = now.getHours() * 60 + now.getMinutes();
   const bufferMins = getDayBufferMins(activeDay);
   const liveState = resolveDayLiveState(activeDay, clonedHouses, wardPayload && wardPayload.ward_settings);
+  const liveCheck = calculateSchedule(activeDay, clonedHouses, { live: true });
   const staticSched = calculateSchedule(activeDay, clonedHouses, {
     live: false,
     capMult: Math.max(1.08, profile.mult)
@@ -4266,7 +4344,10 @@ async function shiftScheduleToNow() {
       : staticSched.computed[nextIdx].arrivalMins - baseStart;
 
   const adjusted = (((nowMins - offsetFromStart) % 1440) + 1440) % 1440;
-  const newStartTime = `${String(Math.floor(adjusted / 60)).padStart(2, "0")}:${String(adjusted % 60).padStart(2, "0")}`;
+  // Once caroling has started at Stop #1 (live-anchored), NEVER overwrite scheduled start_time so behind/ahead pace stays true!
+  const newStartTime = liveCheck.isLiveAnchored
+    ? activeDay.start_time
+    : `${String(Math.floor(adjusted / 60)).padStart(2, "0")}:${String(adjusted % 60).padStart(2, "0")}`;
 
   await enqueueWrite(async () => {
     coordSaveState = { status: "saving", message: "Syncing adjusted schedule…", savedAtMs: 0, actionLabel: "shift", retryOp: null };
