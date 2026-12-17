@@ -1573,6 +1573,8 @@ window.addEventListener("offline", () => {
 function applyUiPrefs() {
   document.documentElement.classList.toggle("large-print", !!prefs.largePrint);
   document.documentElement.classList.toggle("light-theme", !!prefs.lightTheme);
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.setAttribute("content", prefs.lightTheme ? "#EDF3F8" : "#071A14");
 
   const lpBtn = document.getElementById("btn-large-print");
   if (lpBtn) lpBtn.classList.toggle("active-toggle", !!prefs.largePrint);
@@ -4816,7 +4818,7 @@ function shareWhatsAppStatus() {
   msg += `📲 Live Map: ${link}${savedPin ? ` (PIN: ${savedPin})` : ""}`;
 
   copyText(msg, `Copied! Select "${(wardPayload.ward_settings && wardPayload.ward_settings.whatsapp_group_name) || w.defaultWaGroup}" in WhatsApp`);
-  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  openExternalAppUrl(`https://wa.me/?text=${encodeURIComponent(msg)}`);
 }
 
 function sendHostHeadsUp(houseIdOrFamily, legacyEtaStr, includeMapLinkOverride) {
@@ -4838,7 +4840,7 @@ function sendHostHeadsUp(houseIdOrFamily, legacyEtaStr, includeMapLinkOverride) 
     const eta = legacyEtaStr || "shortly";
     const fallbackMsg = `🎄🎅 Hi ${fam}! Christmas Carol is on the way with Santa — our current ETA to your home is ${eta}. See you soon! 🎶✨${mapLine}`;
     copyText(fallbackMsg, `Heads-up copied for ${fam}!`);
-    window.open(`https://wa.me/?text=${encodeURIComponent(fallbackMsg)}`, "_blank", "noopener");
+    openExternalAppUrl(`https://wa.me/?text=${encodeURIComponent(fallbackMsg)}`);
     return;
   }
 
@@ -4868,7 +4870,7 @@ function sendHostHeadsUp(houseIdOrFamily, legacyEtaStr, includeMapLinkOverride) 
   msg += mapLine;
 
   copyText(msg, `Heads-up copied for ${target.family_name}!`);
-  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  openExternalAppUrl(`https://wa.me/?text=${encodeURIComponent(msg)}`);
 }
 
 // ---------- Duplicate Family Name / Address Guard ----------
@@ -8450,7 +8452,7 @@ function copyWhatsAppWardInvite() {
     `🔑 *Ward PIN:* \`${code}\`\n` +
     `_(Enter PIN once — stays unlocked! Tap *Install App* at the bottom for offline use.)_`;
   copyText(msg, `Family Invite copied! Select "${groupName}" in WhatsApp`);
-  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  openExternalAppUrl(`https://wa.me/?text=${encodeURIComponent(msg)}`);
 }
 
 function copyWhatsAppCoordinatorInvite() {
@@ -8465,7 +8467,7 @@ function copyWhatsAppCoordinatorInvite() {
     `📲 *Open App:*\n${CFG.publicBaseUrl}\n\n` +
     `🔓 Tap *🔒* (top right) → *⚙️* to manage your ward`;
   copyText(msg, "Coordinator Invite copied! Select your Coordinators group in WhatsApp");
-  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  openExternalAppUrl(`https://wa.me/?text=${encodeURIComponent(msg)}`);
 }
 
 async function rotateWardAdminCode() {
@@ -8640,9 +8642,30 @@ function jumpToStop(id) {
   const el = document.getElementById(`card-${id}`);
   if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
 }
+function openExternalAppUrl(url) {
+  const win = window.open(url, "_blank", "noopener,noreferrer");
+  if (!win) {
+    window.location.href = url;
+  }
+}
+
 function copyText(text, toastMsg) {
+  const fallbackCopy = () => {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    } catch (e) {}
+  };
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).catch(() => {});
+    navigator.clipboard.writeText(text).catch(fallbackCopy);
+  } else {
+    fallbackCopy();
   }
   if (toastMsg) showToast(toastMsg);
 }

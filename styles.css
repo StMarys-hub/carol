@@ -98,6 +98,8 @@ html {
   font-size: 16px;
   scroll-behavior: smooth;
   overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 html.large-print {
   font-size: 18.5px;
@@ -110,15 +112,19 @@ html.large-print {
   -webkit-tap-highlight-color: transparent;
 }
 
+button, a, select, input, summary {
+  touch-action: manipulation;
+}
+
 body {
   font-family: var(--font-sans);
   background: linear-gradient(180deg, var(--bg-sky-top) 0%, var(--bg-sky-mid) 52%, var(--bg-sky-horizon) 100%);
   background-color: var(--bg-base);
-  background-attachment: fixed;
   color: var(--text-primary);
   line-height: 1.4;
   padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   min-height: 100vh;
+  min-height: 100dvh;
   font-variant-numeric: tabular-nums;
   overflow-x: clip;
 }
@@ -2093,7 +2099,10 @@ html.light-theme .checkin-btn-muted:hover {
   width: 100%;
   max-width: 720px;
   max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   padding: 0 14px 16px;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
 }
@@ -3645,6 +3654,14 @@ textarea {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.82rem;
   min-height: 145px;
+}
+/* Prevent iOS Safari forced viewport auto-zoom when focusing inputs/selects/textareas */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 .helper-text {
   font-size: 0.76rem;

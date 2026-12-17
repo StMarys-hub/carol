@@ -1,13 +1,13 @@
-const CACHE_NAME = "stmarys-carol-multiward-v87";
+const CACHE_NAME = "stmarys-carol-multiward-v88";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=87",
-  "./supabase-config.js?v=87",
-  "./optimizer.js?v=87",
-  "./songbook.js?v=87",
-  "./manglish.js?v=87",
-  "./app.js?v=87",
+  "./styles.css?v=88",
+  "./supabase-config.js?v=88",
+  "./optimizer.js?v=88",
+  "./songbook.js?v=88",
+  "./manglish.js?v=88",
+  "./app.js?v=88",
   "./manifest.webmanifest",
   "./icons/icon.svg",
   "./icons/icon-192.png",
@@ -48,7 +48,8 @@ self.addEventListener("fetch", (event) => {
       .then((response) => {
         if (response && response.status === 200) {
           const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          const cacheKey = isNav ? "./index.html" : event.request;
+          caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, copy));
         }
         return response;
       })

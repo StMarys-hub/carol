@@ -521,6 +521,8 @@ window.CarolSongbook = (function () {
     if (!audioEl) {
       audioEl = new Audio();
       audioEl.preload = "metadata";
+      audioEl.playsInline = true;
+      try { audioEl.setAttribute("playsinline", ""); } catch (e) {}
       audioEl.addEventListener("timeupdate", syncAudioUI);
       audioEl.addEventListener("loadedmetadata", syncAudioUI);
       audioEl.addEventListener("ended", syncAudioUI);
