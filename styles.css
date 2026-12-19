@@ -115,6 +115,11 @@ html.large-print {
 button, a, select, input, summary {
   touch-action: manipulation;
 }
+button, .icon-btn, .btn-hero-primary, .btn-hero-sec, .nav-btn, .map-zoom-btn {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
 
 body {
   font-family: var(--font-sans);

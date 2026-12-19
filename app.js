@@ -156,7 +156,7 @@ let wardPayload = null;        // Unlocked data for activeWardId
 let activeDayId = null;
 let lastSyncedAt = null;
 let lastSuccessfulSyncMs = 0;
-let adminSession = { unlocked: false, code: "", role: null, wardId: null, isToken: false, expiresAtMs: 0 };
+let adminSession = { unlocked: false, code: "", pin: "", role: null, wardId: null, isToken: false };
 let parsedImportRows = [];
 let optimizerDraft = [];
 
@@ -202,18 +202,105 @@ let coordSaveState = {
   retryOp: null
 };
 
-const WARD_ADMIN_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
-const MASTER_ADMIN_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours (sessionStorage only)
+// ---------- iPhone (iOS Safari / PWA) Dual-Layer Auth Vault (localStorage + IndexedDB + Storage Persist) ----------
 
-// ---------- Coordinator Role Persistence & Strict Gate ----------
+let persistentStorageRequested = false;
+function requestPersistentStorageOnce() {
+  if (persistentStorageRequested) return;
+  persistentStorageRequested = true;
+  try {
+    if (navigator.storage && typeof navigator.storage.persist === "function") {
+      navigator.storage.persist().catch(() => {});
+    }
+  } catch (e) {}
+}
+
+function openAuthVaultDb() {
+  return new Promise((resolve) => {
+    try {
+      if (typeof indexedDB === "undefined") return resolve(null);
+      const req = indexedDB.open("carol_auth_vault_v1", 1);
+      req.onupgradeneeded = () => {
+        try {
+          if (!req.result.objectStoreNames.contains("kv")) {
+            req.result.createObjectStore("kv");
+          }
+        } catch (e) {}
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch (e) {
+      resolve(null);
+    }
+  });
+}
+
+function authVaultPut(key, value) {
+  openAuthVaultDb().then((db) => {
+    if (!db) return;
+    try {
+      const tx = db.transaction("kv", "readwrite");
+      tx.objectStore("kv").put(String(value), key);
+    } catch (e) {}
+  });
+}
+
+function authVaultDelete(key) {
+  openAuthVaultDb().then((db) => {
+    if (!db) return;
+    try {
+      const tx = db.transaction("kv", "readwrite");
+      tx.objectStore("kv").delete(key);
+    } catch (e) {}
+  });
+}
+
+function authVaultGet(key) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), 300);
+    openAuthVaultDb().then((db) => {
+      if (!db) {
+        clearTimeout(timer);
+        return resolve(null);
+      }
+      try {
+        const tx = db.transaction("kv", "readonly");
+        const req = tx.objectStore("kv").get(key);
+        req.onsuccess = () => {
+          clearTimeout(timer);
+          resolve(req.result !== undefined && req.result !== null ? String(req.result) : null);
+        };
+        req.onerror = () => {
+          clearTimeout(timer);
+          resolve(null);
+        };
+      } catch (e) {
+        clearTimeout(timer);
+        resolve(null);
+      }
+    });
+  });
+}
+
+async function restoreAuthVaultForWard(wardId) {
+  const w = (wardId || activeWardId || "").toUpperCase();
+  if (!w) return;
+  try {
+    if (!localStorage.getItem(keyUserCode(w))) {
+      const vPin = await authVaultGet(keyUserCode(w));
+      if (vPin) localStorage.setItem(keyUserCode(w), vPin);
+    }
+    if (!localStorage.getItem(keyCoordSession(w))) {
+      const vCoord = await authVaultGet(keyCoordSession(w));
+      if (vCoord) localStorage.setItem(keyCoordSession(w), vCoord);
+    }
+  } catch (e) {}
+}
+
+// ---------- Coordinator Role Persistence (Stays Unlocked Until Explicitly Locked by User) ----------
 
 function isCoordinatorActive() {
-  if (!adminSession.unlocked || adminSession.wardId !== activeWardId) return false;
-  if (adminSession.expiresAtMs && Date.now() > adminSession.expiresAtMs) {
-    clearCoordinatorSession(activeWardId);
-    return false;
-  }
-  return true;
+  return Boolean(adminSession.unlocked && adminSession.wardId === activeWardId && adminSession.code);
 }
 
 function keyCoordSession(wardId) {
@@ -224,42 +311,46 @@ function keyPendingOps(wardId) {
   return `carol_pending_ops_${wardId}`;
 }
 
-function saveCoordinatorSession(wardId, credential, role, isToken = false) {
+function saveCoordinatorSession(wardId, credential, role, isToken = false, rawPin = null) {
   const w = (wardId || activeWardId || "").toUpperCase();
   const normRole = role === "MASTER" ? "MASTER" : "WARD_ADMIN";
-  const ttl = normRole === "MASTER" ? MASTER_ADMIN_TTL_MS : WARD_ADMIN_TTL_MS;
-  const expiresAtMs = Date.now() + ttl;
+  const persistedPin =
+    rawPin !== null && rawPin !== undefined && String(rawPin).trim()
+      ? String(rawPin).trim()
+      : adminSession.wardId === w && adminSession.pin
+      ? adminSession.pin
+      : !isToken
+      ? String(credential || "")
+      : "";
   adminSession = {
     unlocked: true,
-    code: credential,
+    code: String(credential || ""),
+    pin: persistedPin,
     role: normRole,
     wardId: w,
-    isToken: !!isToken,
-    expiresAtMs
+    isToken: !!isToken
   };
   const record = JSON.stringify({
     wardId: w,
     role: normRole,
-    credential,
-    isToken: !!isToken,
-    expiresAtMs
+    credential: adminSession.code,
+    pin: persistedPin,
+    isToken: !!isToken
   });
   try {
     sessionStorage.setItem(keyCoordSession(w), record);
   } catch (e) {}
   try {
-    // Red Team D1: MASTER never touches localStorage; WARD_ADMIN persists 8h across mobile PWA reloads
-    if (normRole === "MASTER") {
-      localStorage.removeItem(keyCoordSession(w));
-    } else {
-      localStorage.setItem(keyCoordSession(w), record);
-    }
+    // Persist across reloads, tab closes, and multi-day caroling until user taps Lock
+    localStorage.setItem(keyCoordSession(w), record);
+    authVaultPut(keyCoordSession(w), record);
+    requestPersistentStorageOnce();
   } catch (e) {}
 }
 
 function clearCoordinatorSession(wardId) {
   const w = (wardId || activeWardId || "").toUpperCase();
-  adminSession = { unlocked: false, code: "", role: null, wardId: null, isToken: false, expiresAtMs: 0 };
+  adminSession = { unlocked: false, code: "", pin: "", role: null, wardId: null, isToken: false };
   coordSaveState = { status: "idle", message: "", savedAtMs: 0, actionLabel: "", retryOp: null };
   try {
     if (w) sessionStorage.removeItem(keyCoordSession(w));
@@ -267,6 +358,7 @@ function clearCoordinatorSession(wardId) {
   try {
     if (w) localStorage.removeItem(keyCoordSession(w));
     if (w) localStorage.removeItem(keyPendingOps(w));
+    if (w) authVaultDelete(keyCoordSession(w));
   } catch (e) {}
 }
 
@@ -274,50 +366,57 @@ function restoreCoordinatorSession(wardId) {
   const w = (wardId || activeWardId || "").toUpperCase();
   let raw = null;
   try {
-    raw = sessionStorage.getItem(keyCoordSession(w));
+    raw = localStorage.getItem(keyCoordSession(w));
   } catch (e) {}
   if (!raw) {
     try {
-      raw = localStorage.getItem(keyCoordSession(w));
+      raw = sessionStorage.getItem(keyCoordSession(w));
     } catch (e) {}
   }
   if (!raw) {
-    adminSession = { unlocked: false, code: "", role: null, wardId: null, isToken: false, expiresAtMs: 0 };
+    adminSession = { unlocked: false, code: "", pin: "", role: null, wardId: null, isToken: false };
     return false;
   }
   try {
     const parsed = JSON.parse(raw);
-    if (
-      !parsed ||
-      parsed.wardId !== w ||
-      !parsed.credential ||
-      !parsed.expiresAtMs ||
-      Date.now() > Number(parsed.expiresAtMs)
-    ) {
+    if (!parsed || parsed.wardId !== w || (!parsed.credential && !parsed.pin)) {
       clearCoordinatorSession(w);
       return false;
     }
-    // Enforce MASTER never read from localStorage
-    if (parsed.role === "MASTER") {
-      try {
-        localStorage.removeItem(keyCoordSession(w));
-      } catch (e) {}
-      if (!sessionStorage.getItem(keyCoordSession(w))) {
-        clearCoordinatorSession(w);
-        return false;
-      }
-    }
+    const cred = String(parsed.credential || parsed.pin || "");
+    const pin = String(parsed.pin || (!parsed.isToken ? cred : ""));
     adminSession = {
       unlocked: true,
-      code: String(parsed.credential),
+      code: cred,
+      pin,
       role: parsed.role === "MASTER" ? "MASTER" : "WARD_ADMIN",
       wardId: w,
-      isToken: !!parsed.isToken,
-      expiresAtMs: Number(parsed.expiresAtMs)
+      isToken: !!parsed.isToken
     };
     return true;
   } catch (e) {
     clearCoordinatorSession(w);
+    return false;
+  }
+}
+
+async function refreshCoordinatorTokenSilently(wardId) {
+  const w = (wardId || activeWardId || "").toUpperCase();
+  if (!sbClient || !adminSession.unlocked || adminSession.wardId !== w || !adminSession.pin) {
+    return false;
+  }
+  try {
+    const { data, error } = await sbClient.rpc("verify_ward_admin_code", {
+      p_ward_id: w,
+      p_admin_code: adminSession.pin
+    });
+    if (error || !data || !data.ok) return false;
+    if (data.schema_version >= 8) serverCapabilities.hasMigration008 = true;
+    updateServerClockOffset(data.server_now);
+    const nextCred = data.admin_token || adminSession.pin;
+    saveCoordinatorSession(w, nextCred, data.role || adminSession.role, !!data.admin_token, adminSession.pin);
+    return true;
+  } catch (e) {
     return false;
   }
 }
@@ -335,6 +434,16 @@ async function verifyRestoredCoordinatorSession() {
     if (error) return; // Offline/transient: keep restored session until online check succeeds
     if (!data || !data.ok) {
       if (data && data.error === "INVALID_ADMIN_CODE") {
+        // If cached 8h HMAC token expired overnight, silently mint a fresh token using saved PIN
+        if (adminSession.isToken && adminSession.pin) {
+          const refreshed = await refreshCoordinatorTokenSilently(checkWard);
+          if (refreshed) {
+            populateAdminControls();
+            applyUiPrefs();
+            render();
+            return;
+          }
+        }
         clearCoordinatorSession(checkWard);
         applyUiPrefs();
         render();
@@ -346,9 +455,9 @@ async function verifyRestoredCoordinatorSession() {
       serverCapabilities.hasMigration008 = true;
     }
     updateServerClockOffset(data.server_now);
-    // Upgrade stored raw PIN to signed HMAC admin_token automatically on Post-008
+    // Upgrade stored raw PIN to signed HMAC admin_token automatically on Post-008 (preserving pin for silent refresh)
     if (data.admin_token) {
-      saveCoordinatorSession(checkWard, data.admin_token, data.role || adminSession.role, true);
+      saveCoordinatorSession(checkWard, data.admin_token, data.role || adminSession.role, true, adminSession.pin);
     }
     populateAdminControls();
     applyUiPrefs();
@@ -642,9 +751,11 @@ async function callRpcWithRetry(rpcName, params, { maxAttempts = 3, timeoutMs = 
   }
   let lastError = null;
   let lastData = null;
+  let activeParams = params;
+  let refreshedAdminToken = false;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      const rpcPromise = sbClient.rpc(rpcName, params);
+      const rpcPromise = sbClient.rpc(rpcName, activeParams);
       const timeoutPromise = new Promise((_, reject) =>
         setTimeout(() => reject(new Error("RPC_TIMEOUT")), timeoutMs)
       );
@@ -663,6 +774,25 @@ async function callRpcWithRetry(rpcName, params, { maxAttempts = 3, timeoutMs = 
         lastError = error;
       } else if (data && data.ok === false) {
         const errCode = String(data.error || "");
+        // Silently refresh expired 8h HMAC admin_token using saved Coordinator PIN so session stays unlocked
+        if (
+          errCode === "INVALID_ADMIN_CODE" &&
+          !refreshedAdminToken &&
+          activeParams &&
+          activeParams.p_admin_code &&
+          adminSession.unlocked &&
+          adminSession.isToken &&
+          adminSession.pin &&
+          activeParams.p_admin_code === adminSession.code
+        ) {
+          refreshedAdminToken = true;
+          const refreshed = await refreshCoordinatorTokenSilently(activeParams.p_ward_id || activeWardId);
+          if (refreshed) {
+            activeParams = { ...activeParams, p_admin_code: adminSession.code };
+            attempt -= 1;
+            continue;
+          }
+        }
         if (NON_RETRYABLE_ERRORS.has(errCode) || attempt >= maxAttempts) {
           return { data, error: null, missingRpc: false };
         }
@@ -817,6 +947,8 @@ function switchWard(newWardId) {
 // ---------- Boot, Lock Screen & Offline Resilience ----------
 
 async function bootActiveWard() {
+  // iPhone Safari / PWA resilience: re-hydrate from IndexedDB backup if localStorage was evicted
+  await restoreAuthVaultForWard(activeWardId);
   restoreCoordinatorSession(activeWardId);
   applyUiPrefs();
   updateWardHeaderLabels();
@@ -999,6 +1131,7 @@ async function syncLiveStateSmart({ silent = true, manual = false, forceFull = f
           // Otherwise structure changed -> fall through to full get_ward_carol_data sync
         } else if (!liveErr && liveData && liveData.error === "INVALID_WARD_CODE") {
           localStorage.removeItem(keyUserCode(targetWard));
+          authVaultDelete(keyUserCode(targetWard));
           localStorage.removeItem(keyOfflineRoute(targetWard));
           wardPayload = null;
           unsubscribeRealtime();
@@ -1023,6 +1156,7 @@ async function syncLiveStateSmart({ silent = true, manual = false, forceFull = f
         const errCode = data ? data.error : "UNKNOWN_ERROR";
         if (errCode === "INVALID_WARD_CODE") {
           localStorage.removeItem(keyUserCode(targetWard));
+          authVaultDelete(keyUserCode(targetWard));
           localStorage.removeItem(keyOfflineRoute(targetWard));
           wardPayload = null;
           unsubscribeRealtime();
@@ -1152,6 +1286,8 @@ async function handleUnlockSubmit(e) {
     }
     localStorage.setItem("carol_active_ward", activeWardId);
     localStorage.setItem(keyUserCode(activeWardId), code);
+    authVaultPut(keyUserCode(activeWardId), code);
+    requestPersistentStorageOnce();
     localStorage.setItem(keyOfflineRoute(activeWardId), JSON.stringify(data));
     input.value = "";
     wardPayload = data;
@@ -1173,6 +1309,7 @@ async function handleUnlockSubmit(e) {
 
 function lockCurrentWard() {
   localStorage.removeItem(keyUserCode(activeWardId));
+  authVaultDelete(keyUserCode(activeWardId));
   localStorage.removeItem(keyOfflineRoute(activeWardId));
   clearCoordinatorSession(activeWardId);
   wardPayload = null;
@@ -4155,6 +4292,7 @@ function openPostDepartHeadsUpPrompt(nextStop) {
   const titleEl = document.getElementById("post-depart-headsup-title");
   const bodyEl = document.getElementById("post-depart-headsup-body");
   const mapCb = document.getElementById("post-depart-include-map");
+  const addrCb = document.getElementById("post-depart-include-address");
   if (titleEl) {
     titleEl.textContent = `🛷 Moving to #${nextStop.index + 1} ${nextStop.family_name}`;
   }
@@ -4164,6 +4302,9 @@ function openPostDepartHeadsUpPrompt(nextStop) {
   if (mapCb) {
     mapCb.checked = prefs.includeHeadsUpMapLink !== false;
   }
+  if (addrCb) {
+    addrCb.checked = prefs.includeHeadsUpAddress === true;
+  }
   modal.classList.add("open");
 }
 
@@ -4171,12 +4312,15 @@ function confirmPostDepartHeadsUp() {
   const targetId = postDepartHeadsUpHouseId;
   postDepartHeadsUpHouseId = null;
   const mapCb = document.getElementById("post-depart-include-map");
+  const addrCb = document.getElementById("post-depart-include-address");
   const includeMap = mapCb ? mapCb.checked : prefs.includeHeadsUpMapLink !== false;
+  const includeAddress = addrCb ? addrCb.checked : prefs.includeHeadsUpAddress === true;
   prefs.includeHeadsUpMapLink = includeMap;
+  prefs.includeHeadsUpAddress = includeAddress;
   savePrefs();
   closeModal("post-depart-headsup-modal");
   if (targetId) {
-    sendHostHeadsUp(targetId, null, includeMap);
+    sendHostHeadsUp(targetId, null, includeMap, includeAddress);
   }
 }
 
@@ -4821,7 +4965,7 @@ function shareWhatsAppStatus() {
   openExternalAppUrl(`https://wa.me/?text=${encodeURIComponent(msg)}`);
 }
 
-function sendHostHeadsUp(houseIdOrFamily, legacyEtaStr, includeMapLinkOverride) {
+function sendHostHeadsUp(houseIdOrFamily, legacyEtaStr, includeMapLinkOverride, includeAddressOverride) {
   const activeDay = getDays().find((d) => d.id === activeDayId);
   const houses = activeDay ? getDayHouses(activeDay.id) : [];
   const sched = activeDay ? calculateSchedule(activeDay, houses, { live: true }) : null;
@@ -4830,6 +4974,10 @@ function sendHostHeadsUp(houseIdOrFamily, legacyEtaStr, includeMapLinkOverride) 
     typeof includeMapLinkOverride === "boolean"
       ? includeMapLinkOverride
       : prefs.includeHeadsUpMapLink !== false;
+  const includeAddress =
+    typeof includeAddressOverride === "boolean"
+      ? includeAddressOverride
+      : prefs.includeHeadsUpAddress === true;
   const savedPin = (localStorage.getItem(keyUserCode(activeWardId)) || "").trim();
   const mapLink = `${CFG.publicBaseUrl}?ward=${activeWardId}&view=map`;
   const mapLine = includeMap ? `\n🗺️ Track Santa Live: ${mapLink}${savedPin ? ` (PIN: ${savedPin})` : ""}` : "";
@@ -4866,6 +5014,10 @@ function sendHostHeadsUp(houseIdOrFamily, legacyEtaStr, includeMapLinkOverride) 
   } else {
     const etaWindow = formatEtaWindow(target.arrivalMins, sched.isLiveAnchored ? nowMins : null);
     msg = `🎄🎅 Hi ${target.family_name}! Christmas Carol with Santa is ${stopsAway} ${stopsAway === 1 ? "stop" : "stops"} away — our current ETA to your home is ${etaWindow}. See you soon! 🎶✨`;
+  }
+  const addrText = includeAddress && target.address ? String(target.address).trim() : "";
+  if (addrText) {
+    msg += `\n📍 ${addrText}`;
   }
   msg += mapLine;
 
@@ -7290,7 +7442,7 @@ async function handleAdminVerify() {
   updateServerClockOffset(data.server_now);
   // Persist signed HMAC admin_token on Post-008 (zero raw PIN on disk) or ward-scoped TTL PIN on Pre-008
   const credential = data.admin_token || code;
-  saveCoordinatorSession(activeWardId, credential, data.role, !!data.admin_token);
+  saveCoordinatorSession(activeWardId, credential, data.role, !!data.admin_token, code);
   coordSaveState = { status: "idle", message: "", savedAtMs: 0, actionLabel: "", retryOp: null };
   document.getElementById("admin-code-input").value = "";
   applyUiPrefs();
@@ -8420,6 +8572,7 @@ async function resetWardUserCode() {
   });
   if (data && data.ok) {
     localStorage.setItem(keyUserCode(activeWardId), newCode);
+    authVaultPut(keyUserCode(activeWardId), newCode);
     showToast(`Ward User Code reset (v${data.user_code_version})! Old devices revoked.`);
   } else {
     showToast(`Reset failed: ${data ? data.error : "Error"}`);
@@ -8481,7 +8634,7 @@ async function rotateWardAdminCode() {
   });
   if (!error && data && data.ok) {
     const nextCred = data.admin_token || newCode;
-    saveCoordinatorSession(activeWardId, nextCred, adminSession.role || "WARD_ADMIN", !!data.admin_token);
+    saveCoordinatorSession(activeWardId, nextCred, adminSession.role || "WARD_ADMIN", !!data.admin_token, newCode);
     document.getElementById("sec-new-admin-code").value = "";
     showToast("Ward Admin Code rotated securely!");
   } else {
@@ -8704,6 +8857,17 @@ window.showToast = function (msg) {
   clearTimeout(window._tt);
   window._tt = setTimeout(() => t.classList.remove("show"), 2600);
 };
+
+// iPhone Safari / PWA BFCache Resume: refresh session, wake lock & live state when returning from Maps/WhatsApp
+window.addEventListener("pageshow", (ev) => {
+  if (!ev || !ev.persisted) return;
+  restoreCoordinatorSession(activeWardId);
+  applyUiPrefs();
+  acquireWakeLockIfEnabled();
+  if (wardPayload && activeWriteCount === 0) {
+    syncLiveStateSmart({ silent: true, manual: false, forceFull: false });
+  }
+});
 
 // Boot App
 updateInstallBarVisibility();

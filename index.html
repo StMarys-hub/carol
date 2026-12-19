@@ -26,7 +26,7 @@
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=88" />
+  <link rel="stylesheet" href="./styles.css?v=89" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -976,10 +976,16 @@
         <button type="button" class="close-btn" onclick="closeModal('post-depart-headsup-modal')">✕</button>
       </div>
       <p id="post-depart-headsup-body" class="helper-text" style="font-size: 0.9rem; line-height: 1.45; margin-bottom: 12px;"></p>
-      <label style="display: flex; align-items: center; gap: 8px; font-size: 0.86rem; font-weight: 600; margin-bottom: 14px; cursor: pointer; color: var(--text-primary);">
-        <input type="checkbox" id="post-depart-include-map" checked style="width: auto; accent-color: var(--accent-gold);" />
-        <span>Include live map</span>
-      </label>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px 18px; margin-bottom: 14px;">
+        <label style="display: inline-flex; align-items: center; gap: 7px; font-size: 0.86rem; font-weight: 600; margin-bottom: 0; cursor: pointer; color: var(--text-primary);">
+          <input type="checkbox" id="post-depart-include-map" checked style="width: auto; accent-color: var(--accent-gold);" />
+          <span>Include live map</span>
+        </label>
+        <label style="display: inline-flex; align-items: center; gap: 7px; font-size: 0.86rem; font-weight: 600; margin-bottom: 0; cursor: pointer; color: var(--text-primary);">
+          <input type="checkbox" id="post-depart-include-address" style="width: auto; accent-color: var(--accent-gold);" />
+          <span>Include address</span>
+        </label>
+      </div>
       <div class="modal-footer">
         <button type="button" class="btn-full btn-secondary" onclick="closeModal('post-depart-headsup-modal')">Not Now</button>
         <button type="button" id="btn-confirm-post-depart-headsup" class="btn-full btn-gold" onclick="confirmPostDepartHeadsUp()">📲 Yes, Send Heads-Up</button>
@@ -1241,10 +1247,10 @@ Biju &amp; Mini | 2210 Rea Rd, Charlotte, NC 28277 | Day 2 | START |</textarea>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./supabase-config.js?v=88" charset="UTF-8"></script>
-  <script src="./optimizer.js?v=88" charset="UTF-8"></script>
-  <script src="./songbook.js?v=88" charset="UTF-8"></script>
-  <script src="./manglish.js?v=88" charset="UTF-8"></script>
-  <script src="./app.js?v=88" charset="UTF-8"></script>
+  <script src="./supabase-config.js?v=89" charset="UTF-8"></script>
+  <script src="./optimizer.js?v=89" charset="UTF-8"></script>
+  <script src="./songbook.js?v=89" charset="UTF-8"></script>
+  <script src="./manglish.js?v=89" charset="UTF-8"></script>
+  <script src="./app.js?v=89" charset="UTF-8"></script>
 </body>
 </html>
