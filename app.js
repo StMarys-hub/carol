@@ -3963,14 +3963,28 @@ function render() {
                 ${fCompleted
                   .map((s) => {
                     const checkedTime = s.checked_in_at ? formatClockFromMs(parseIsoMs(s.checked_in_at)) : "";
+                    const hasNav = Boolean((s.address && String(s.address).trim()) || (typeof s.lat === "number" && typeof s.lng === "number"));
+                    const navUrl = hasNav ? getNavUrl(s.address || "", s.lat, s.lng) : "";
                     return `
                       <div class="stop-card visited-collapsed" id="card-${s.id}">
                         <div class="collapsed-info">
                           <span class="collapsed-check">✓</span>
-                          <span class="collapsed-title">#${s.index + 1} ${escapeHtml(s.family_name)}</span>
-                          ${checkedTime ? `<span class="collapsed-time">${escapeHtml(checkedTime)}</span>` : ""}
+                          <div class="collapsed-info-text">
+                            <div class="collapsed-title-row">
+                              <span class="collapsed-title">#${s.index + 1} ${escapeHtml(s.family_name)}</span>
+                              ${checkedTime ? `<span class="collapsed-time">${escapeHtml(checkedTime)}</span>` : ""}
+                            </div>
+                            ${s.address ? `<div class="collapsed-addr" onclick="copyText('${escapeJs(s.address)}', 'Address copied!')">📍 ${escapeHtml(s.address)}</div>` : ""}
+                          </div>
                         </div>
-                        ${isCoordUnlocked ? `<button type="button" class="collapsed-undo" onclick="toggleVisited('${s.id}')">↩ Undo</button>` : ""}
+                        <div class="collapsed-actions">
+                          ${
+                            hasNav
+                              ? `<a class="collapsed-nav" href="${navUrl}" target="_blank" rel="noopener noreferrer" title="Navigate to ${escapeHtml(s.family_name)}" aria-label="Navigate to ${escapeHtml(s.family_name)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></a>`
+                              : ""
+                          }
+                          ${isCoordUnlocked ? `<button type="button" class="collapsed-undo" onclick="toggleVisited('${s.id}')">↩ Undo</button>` : ""}
+                        </div>
                       </div>
                     `;
                   })
